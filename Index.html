@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KashiSync — Japanisches Fansub-Karaoke</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/wanakana@4.0.2/umd/wanakana.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsmediatags@3.7.0/dist/jsmediatags.min.js"></script>
+  <style>
+    :root {
+      --accent-from: #38bdf8;
+      --accent-to: #818cf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --romaji-from: #f472b6;
+      --romaji-to: #fb923c;
+    }
+
+    body[data-theme="sakura"] {
+      --accent-from: #f472b6;
+      --accent-to: #fb7185;
+      --accent-glow: rgba(244, 114, 182, 0.35);
+      --romaji-from: #fbcfe8;
+      --romaji-to: #f472b6;
+    }
+
+    body[data-theme="gold"] {
+      --accent-from: #fbbf24;
+      --accent-to: #f59e0b;
+      --accent-glow: rgba(251, 191, 36, 0.35);
+      --romaji-from: #fde68a;
+      --romaji-to: #fbbf24;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 15%, #161d2f 0%, #0b0e14 70%);
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* Discrete syllable-by-syllable / word-by-word karaoke highlight */
+    .karaoke-token {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0 0.2em;
+      padding: 0.12em 0.18em;
+      border-radius: 0.5rem;
+      vertical-align: bottom;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    .kanji-text {
+      font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.25;
+      color: rgba(241, 245, 249, 0.9);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      transition: color 0.1s ease, text-shadow 0.1s ease;
+    }
+
+    .romaji-text {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      margin-top: 0.18em;
+      color: rgba(148, 163, 184, 0.85);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      transition: color 0.1s ease;
+    }
+
+    .karaoke-token.tok-active {
+      transform: translateY(-2px) scale(1.08);
+      background-color: rgba(255, 255, 255, 0.06);
+    }
+
+    .karaoke-token.tok-active .kanji-text {
+      color: var(--accent-from);
+      text-shadow: 0 0 14px var(--accent-glow), 0 2px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .karaoke-token.tok-active .romaji-text {
+      color: var(--romaji-from);
+      text-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .karaoke-token.tok-done .kanji-text {
+      color: rgba(186, 230, 253, 0.65);
+    }
+
+    .karaoke-token.tok-done .romaji-text {
+      color: rgba(148, 163, 184, 0.55);
+    }
+
+    .line-card {
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .line-active {
+      transform: scale(1.03);
+      opacity: 1;
+    }
+
+    .line-active .kanji-text {
+      filter: drop-shadow(0 0 12px var(--accent-glow)) drop-shadow(0 2px 6px rgba(0,0,0,0.9));
+    }
+
+    .line-past {
+      opacity: 0.32;
+      transform: scale(0.94);
+    }
+
+    .line-future {
+      opacity: 0.55;
+      transform: scale(0.96);
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.25);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: var(--accent-from);
+      margin-top: -5px;
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    /* Hide scrollbar for clean stage */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body data-theme="cyan" class="flex flex-col">
+
+  <!-- Top Header -->
+  <header class="w-full border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shrink-0 shadow-lg shadow-sky-500/20">
+          <svg class="w-4 h-4 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100 truncate">KashiSync</h1>
+          <p class="text-[11px] text-slate-400 truncate" id="headerSubtitle">Demo-Song · Enhanced LRC</p>
+        </div>
+      </div>
+
+      <!-- View Tabs -->
+      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shrink-0">
+        <button id="tabStageBtn" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-sky-500/20 text-sky-300 transition">Bühne</button>
+        <button id="tabEditorBtn" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition">LRC &amp; Sync</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <!-- MAIN STAGE VIEW -->
+  <main id="stageView" class="flex-1 flex flex-col max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 gap-4">
+
+    <!-- Quick Display & Theme Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-800/80 rounded-2xl p-2.5 sm:px-4">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] uppercase tracking-wider text-slate-500 mr-1 hidden sm:inline">Anzeige:</span>
+        <button data-mode="both" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/30">Kanji + Romaji</button>
+        <button data-mode="kanji" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent">Nur Kanji</button>
+        <button data-mode="romaji" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent">Nur Romaji</button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Font Size -->
+        <div class="flex items-center gap-1">
+          <button data-size="sm" class="size-btn w-7 h-7 rounded-lg text-xs text-slate-400 hover:bg-slate-800">A-</button>
+          <button data-size="md" class="size-btn w-7 h-7 rounded-lg text-xs bg-slate-800 text-slate-100 font-semibold">A</button>
+          <button data-size="lg" class="size-btn w-7 h-7 rounded-lg text-xs text-slate-400 hover:bg-slate-800">A+</button>
+        </div>
+
+        <!-- Theme dots -->
+        <div class="flex items-center gap-1.5 pl-2 border-l border-slate-800">
+          <button data-theme-pick="cyan" title="Cyber Cyan" class="theme-dot w-5 h-5 rounded-full bg-sky-400 ring-2 ring-white/80"></button>
+          <button data-theme-pick="sakura" title="Sakura Pink" class="theme-dot w-5 h-5 rounded-full bg-pink-400 opacity-60 hover:opacity-100"></button>
+          <button data-theme-pick="gold" title="Anime Gold" class="theme-dot w-5 h-5 rounded-full bg-amber-400 opacity-60 hover:opacity-100"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Karaoke Stage Box -->
+    <section class="flex-1 min-h-[340px] sm:min-h-[420px] max-h-[58dvh] bg-slate-950/75 border border-slate-800/90 rounded-3xl p-4 sm:p-8 flex flex-col justify-center relative overflow-hidden shadow-2xl">
+      <!-- Subtle stage glow -->
+      <div class="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950 to-transparent pointer-events-none z-10"></div>
+      <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950 to-transparent pointer-events-none z-10"></div>
+
+      <!-- Song Title Badge -->
+      <div class="text-center mb-2 z-20">
+        <span id="stageSongTitle" class="inline-block px-3 py-0.5 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400">
+          夜空のメロディ — Yozora no Melody (Synth Demo)
+        </span>
+      </div>
+
+      <!-- Lyrics Container -->
+      <div id="lyricsContainer" class="flex-1 overflow-y-auto no-scrollbar py-12 flex flex-col items-center gap-6 sm:gap-8 scroll-smooth">
+        <!-- Lines injected by JS -->
+      </div>
+    </section>
+
+    <!-- Player Controls Bar -->
+    <section class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-3.5 sm:p-5 flex flex-col gap-3 shadow-xl">
+      <!-- Progress Bar -->
+      <div class="flex items-center gap-3">
+        <span id="currentTimeLabel" class="text-xs font-mono text-slate-400 w-11 text-right">00:00</span>
+        <input id="seekSlider" type="range" min="0" max="100" value="0" step="0.05" class="flex-1" />
+        <span id="durationLabel" class="text-xs font-mono text-slate-400 w-11">00:36</span>
+      </div>
+
+      <!-- Buttons Row -->
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <!-- Audio Source Switcher -->
+        <div class="flex items-center gap-2">
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition min-h-[40px]">
+            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span>Eigene MP3</span>
+            <input id="audioFileInput" type="file" accept="audio/*" class="hidden" />
+          </label>
+          <button id="spotifyModalBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-medium text-emerald-300 transition min-h-[40px]">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+            <span id="spotifyBtnLabel">Spotify</span>
+          </button>
+          <button id="useDemoBtn" class="hidden px-2.5 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700 text-xs text-slate-300 min-h-[40px]">Zurück zu Demo</button>
+        </div>
+
+        <!-- Main Transport -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button id="rewindBtn" title="-5 Sekunden" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/></svg>
+          </button>
+
+          <button id="playPauseBtn" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 hover:brightness-110 flex items-center justify-center text-slate-950 shadow-lg shadow-sky-500/25 transition active:scale-95">
+            <svg id="playIcon" class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pauseIcon" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+
+          <button id="forwardBtn" title="+5 Sekunden" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"/></svg>
+          </button>
+        </div>
+
+        <!-- Speed Control -->
+        <div class="flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl">
+          <button data-speed="0.8" class="speed-btn px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-slate-200">0.8x</button>
+          <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-xs bg-slate-700 text-slate-100 font-semibold">1.0x</button>
+          <button data-speed="1.2" class="speed-btn px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-slate-200">1.2x</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- LRC & TAP-TO-SYNC EDITOR VIEW -->
+  <section id="editorView" class="hidden flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 flex-col gap-4">
+    <!-- LRCLIB Online Lyrics Search -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-100">Songtext-Suche (LRCLIB)</h2>
+          <p class="text-xs text-slate-400">Sucht automatisch synchronisierte LRC-Texte und wandelt Kanji auf Wunsch direkt in Romaji um.</p>
+        </div>
+        <span id="id3Badge" class="hidden text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 self-start sm:self-center"></span>
+      </div>
+      <div class="flex gap-2">
+        <input id="lrcSearchInput" type="text" placeholder="Titel oder Künstler (z. B. YOASOBI 夜に駆ける)" class="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-sky-500" />
+        <button id="lrcSearchBtn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs sm:text-sm font-semibold transition shrink-0">Suchen</button>
+      </div>
+      <div id="lrcSearchResults" class="hidden max-h-48 overflow-y-auto divide-y divide-slate-800/80 rounded-xl bg-slate-950/70 border border-slate-800"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Left: Enhanced LRC Source -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Enhanced LRC (Kanji | Romaji)</h2>
+            <p class="text-xs text-slate-400">Format: <code class="text-sky-300">&lt;mm:ss.xx&gt;Kanji|Romaji</code> pro Wort/Silbe</p>
+          </div>
+          <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">
+            .lrc laden
+            <input id="lrcFileInput" type="file" accept=".lrc,.txt" class="hidden" />
+          </label>
+        </div>
+
+        <textarea id="lrcTextarea" rows="12" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500 leading-relaxed"></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="applyLrcBtn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition">Übernehmen &amp; Parsen</button>
+            <button id="autoRomajiLrcBtn" class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition">Auto-Romaji (Kanji → Romaji)</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="resetDemoLrcBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Demo wiederherstellen</button>
+            <button id="downloadLrcBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">.lrc speichern</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Tap-to-Sync Studio -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-100">Tap-to-Sync Modus</h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Füge unten rohe Zeilen im Format <code class="text-sky-300">Kanji | Romaji</code> ein, starte die Musik und tippe bei jedem Zeilenanfang auf den großen Button (oder drücke <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">T</kbd> am PC).
+          </p>
+        </div>
+
+        <textarea id="rawSyncInput" rows="6" placeholder="Beispiel:&#10;夜空を見上げて | Yozora o miagete&#10;星に願いを | Hoshi ni negai o" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-pink-500"></textarea>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Nächste Zeile zum Stempeln:</span>
+            <span id="syncCounter" class="font-mono text-sky-400">0 / 0</span>
+          </div>
+          <div id="syncNextLinePreview" class="text-sm font-medium text-slate-100 truncate min-h-[20px]">—</div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="autoRomajiSyncBtn" class="px-3 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition">Auto-Romaji</button>
+          <button id="startSyncBtn" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200">Sync neu starten</button>
+          <button id="tapStampBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:brightness-110 text-white text-sm font-bold shadow-lg shadow-pink-500/20 active:scale-95 transition">
+            JETZT STEMPELN (Tap / Taste T)
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Spotify Companion Modal -->
+  <div id="spotifyModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+          <h2 class="text-base font-bold text-slate-100">Spotify Companion-Modus</h2>
+        </div>
+        <button id="closeSpotifyModalBtn" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm flex items-center justify-center">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Spiele Musik normal in deiner Spotify-App (Windows oder iPhone). KashiSync liest per PKCE-Login den aktuellen Song und synchronisiert automatisch die Lyrics.
+      </p>
+
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[11px] font-medium text-slate-300">Deine Spotify Client ID</label>
+        <input id="spotifyClientIdInput" type="text" placeholder="z. B. 4a9b8c7d..." class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-500" />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[11px] font-medium text-slate-300">Redirect URI (exakt so im Spotify Dashboard eintragen)</label>
+        <div class="flex gap-2">
+          <input id="spotifyRedirectPreview" type="text" readonly class="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-[11px] font-mono text-slate-400 select-all" />
+          <button id="copyRedirectBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 shrink-0">Kopieren</button>
+        </div>
+      </div>
+
+      <div id="spotifyConnectedBox" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-emerald-300 font-semibold">Verbunden mit Spotify</span>
+          <span id="spotifyDeviceLabel" class="text-slate-400 truncate max-w-[160px]">Kein aktives Gerät</span>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button id="spotifyPrevBtn" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">⏮ Zurück</button>
+          <button id="spotifyNextBtn" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">Weiter ⏭</button>
+          <button id="spotifyDisconnectBtn" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-xs text-rose-300">Trennen</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button id="spotifyLoginBtn" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold transition">
+          Mit Spotify verbinden (PKCE)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden HTMLAudioElement for custom MP3 files -->
+  <audio id="customAudio" preload="metadata"></audio>
+
+  <script>
+    // =========================================================================
+    // 1. DEMO SONG (Enhanced LRC with Kanji|Romaji syllable/word pairs)
+    // =========================================================================
+    const DEMO_LRC = `[ti:夜空のメロディ (Yozora no Melody)]
+[ar:KashiSync Synth Demo]
+[00:01.00]<00:01.00>夜空|Yozora <00:02.00>を|o <00:02.50>見上|mia<00:03.30>げて|gete<00:04.50>
+[00:05.00]<00:05.00>静か|Shizuka <00:06.00>な|na <00:06.50>風|kaze <00:07.30>の中|no naka<00:08.50>
+[00:09.00]<00:09.00>君|Kimi <00:09.80>の|no <00:10.30>声|koe <00:11.10>が|ga <00:11.60>響く|hibiku<00:12.60>
+[00:13.00]<00:13.00>遠く|Tooku <00:14.00>まで|made <00:14.80>届|todo<00:15.60>くよ|ku yo<00:16.60>
+[00:17.50]<00:17.50>星|Hoshi <00:18.30>の|no <00:18.80>海|umi <00:19.60>を|o <00:20.10>越えて|koete<00:21.20>
+[00:21.50]<00:21.50>夢|Yume <00:22.30>の|no <00:22.80>続き|tsuzuki <00:23.80>描|ega<00:24.50>こう|kou<00:25.40>
+[00:25.80]<00:25.80>明日|Ashita <00:26.80>へ|he <00:27.30>続く|tsuzuku <00:28.30>道|michi <00:29.00>を|o<00:29.60>
+[00:30.00]<00:30.00>今|Ima <00:30.80>一緒|issho <00:31.80>に|ni <00:32.30>歌|uta<00:33.20>おう|ou<00:34.80>`;
+
+    const DEMO_DURATION = 36.0;
+
+    // =========================================================================
+    // 2. STATE
+    // =========================================================================
+    const state = {
+      sourceType: 'demo', // 'demo' | 'file'
+      isPlaying: false,
+      currentTime: 0,
+      duration: DEMO_DURATION,
+      playbackRate: 1.0,
+      displayMode: 'both', // 'both' | 'kanji' | 'romaji'
+      fontSize: 'md', // 'sm' | 'md' | 'lg'
+      theme: 'cyan',
+      lines: [], // parsed Enhanced LRC
+      activeLineIndex: -1,
+      syncLines: [],
+      syncIndex: 0,
+      syncStampedLrc: []
+    };
+
+    // =========================================================================
+    // 3. ENHANCED LRC PARSER
+    // =========================================================================
+    function parseTimeTag(str) {
+      const m = str.match(/(\d+):(\d+(?:\.\d+)?)/);
+      if (!m) return 0;
+      return parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, sec);
+      const mins = Math.floor(s / 60);
+      const secs = Math.floor(s % 60);
+      return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    function formatLrcTimestamp(sec) {
+      const s = Math.max(0, sec);
+      const mins = Math.floor(s / 60);
+      const rem = (s % 60).toFixed(2).padStart(5, '0');
+      return String(mins).padStart(2, '0') + ':' + rem;
+    }
+
+    function parseEnhancedLrc(text) {
+      const rawLines = text.split(/\r?\n/);
+      const parsed = [];
+
+      for (const raw of rawLines) {
+        const line = raw.trim();
+        if (!line) continue;
+
+        // Metadata tags like [ti:...]
+        const metaMatch = line.match(/^\[(ti|ar|al):(.+)\]$/i);
+        if (metaMatch) continue;
+
+        const lineMatch = line.match(/^\[(\d+:\d+(?:\.\d+)?)\](.*)$/);
+        if (!lineMatch) continue;
+
+        const lineStart = parseTimeTag(lineMatch[1]);
+        const body = lineMatch[2].trim();
+        if (!body) continue;
+
+        // Check for word-level <mm:ss.xx> tags
+        const wordRegex = /<(\d+:\d+(?:\.\d+)?)>([^<]*)/g;
+        const tokens = [];
+        let match;
+        while ((match = wordRegex.exec(body)) !== null) {
+          const tTime = parseTimeTag(match[1]);
+          const content = match[2].trim();
+          if (!content) {
+            // Trailing end-of-line timestamp <mm:ss.xx>
+            if (tokens.length > 0) {
+              tokens[tokens.length - 1].end = tTime;
+            }
+            continue;
+          }
+          const parts = content.split('|');
+          tokens.push({
+            kanji: parts[0] || '',
+            romaji: parts[1] !== undefined ? parts[1] : (parts[0] || ''),
+            start: tTime,
+            end: tTime + 0.8
+          });
+        }
+
+        // Fallback for standard LRC (no <mm:ss.xx> tags), supports space-separated Kanji|Romaji pairs
+        if (tokens.length === 0) {
+          const chunks = body.includes('|') ? body.split(/\s+/) : [body];
+          for (const chunk of chunks) {
+            if (!chunk.trim()) continue;
+            const parts = chunk.split('|');
+            tokens.push({
+              kanji: parts[0].trim(),
+              romaji: parts[1] !== undefined ? parts[1].replace(/_/g, ' ').trim() : '',
+              start: lineStart,
+              end: lineStart + 3.5
+            });
+          }
+        }
+
+        // Chain token end times cleanly
+        for (let i = 0; i < tokens.length - 1; i++) {
+          if (tokens[i + 1].start > tokens[i].start) {
+            tokens[i].end = tokens[i + 1].start;
+          }
+        }
+
+        const lineEnd = tokens[tokens.length - 1].end;
+        parsed.push({
+          start: lineStart,
+          end: lineEnd,
+          tokens
+        });
+      }
+
+      parsed.sort((a, b) => a.start - b.start);
+      // Adjust line end times for standard LRC lines
+      for (let i = 0; i < parsed.length - 1; i++) {
+        const allSameStart = parsed[i].tokens.every(tok => tok.start === parsed[i].start);
+        if (allSameStart && parsed[i + 1].start > parsed[i].start) {
+          parsed[i].end = parsed[i + 1].start;
+          parsed[i].tokens.forEach(tok => { tok.end = parsed[i + 1].start; });
+        }
+      }
+      return parsed;
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO SYNTH DEMO ENGINE (J-Pop style backing track)
+    // =========================================================================
+    let audioCtx = null;
+    let demoTimer = null;
+    let lastTickPerf = 0;
+    let nextBeatIndex = 0;
+
+    const BEAT_SEC = 0.5;
+    const MELODY_NOTES = [
+      523.25, 0, 587.33, 659.25, 783.99, 0, 659.25, 587.33,
+      523.25, 0, 440.00, 523.25, 587.33, 0, 523.25, 440.00,
+      659.25, 0, 783.99, 880.00, 783.99, 0, 659.25, 587.33,
+      523.25, 587.33, 659.25, 0, 587.33, 0, 523.25, 0,
+      880.00, 0, 783.99, 659.25, 783.99, 0, 880.00, 1046.50,
+      783.99, 0, 659.25, 587.33, 523.25, 0, 587.33, 659.25,
+      659.25, 0, 587.33, 523.25, 440.00, 0, 523.25, 587.33,
+      659.25, 0, 783.99, 659.25, 587.33, 0, 523.25, 0,
+      523.25, 0, 0, 0, 0, 0, 0, 0
+    ];
+
+    const CHORDS = [
+      [174.61, 220.00, 261.63],
+      [196.00, 246.94, 293.66],
+      [164.81, 196.00, 246.94],
+      [220.00, 261.63, 329.63]
+    ];
+
+    function initAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSynthTone(freq, dur, vol, type) {
+      if (!audioCtx || freq <= 0) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function triggerDemoBeat(beatIdx) {
+      if (beatIdx >= MELODY_NOTES.length) return;
+      const melody = MELODY_NOTES[beatIdx];
+      if (melody > 0) {
+        playSynthTone(melody, BEAT_SEC * 0.9 / state.playbackRate, 0.09, 'triangle');
+      }
+      if (beatIdx % 4 === 0) {
+        const chordIdx = Math.floor(beatIdx / 4) % CHORDS.length;
+        for (const f of CHORDS[chordIdx]) {
+          playSynthTone(f, (BEAT_SEC * 3.8) / state.playbackRate, 0.035, 'sine');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. DOM REFERENCES & RENDERING
+    // =========================================================================
+    const lyricsContainer = document.getElementById('lyricsContainer');
+    const seekSlider = document.getElementById('seekSlider');
+    const currentTimeLabel = document.getElementById('currentTimeLabel');
+    const durationLabel = document.getElementById('durationLabel');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const customAudio = document.getElementById('customAudio');
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('opacity-0'), 2400);
+    }
+
+    function getSizeClasses() {
+      if (state.fontSize === 'sm') return { k: 'text-xl sm:text-2xl', r: 'text-xs sm:text-sm' };
+      if (state.fontSize === 'lg') return { k: 'text-3xl sm:text-5xl', r: 'text-base sm:text-xl' };
+      return { k: 'text-2xl sm:text-4xl', r: 'text-sm sm:text-base' };
+    }
+
+    function renderLyricsDom() {
+      lyricsContainer.innerHTML = '';
+      const sz = getSizeClasses();
+
+      state.lines.forEach((line, lineIdx) => {
+        const lineEl = document.createElement('div');
+        lineEl.className = 'line-card text-center px-2 py-1 rounded-2xl cursor-pointer select-none line-future';
+        lineEl.dataset.lineIdx = lineIdx;
+
+        lineEl.addEventListener('click', () => {
+          seekTo(line.start);
+          if (!state.isPlaying) togglePlay();
+        });
+
+        line.tokens.forEach((tok, tokIdx) => {
+          const tokEl = document.createElement('span');
+          tokEl.className = 'karaoke-token';
+          tokEl.dataset.tokIdx = tokIdx;
+
+          if (state.displayMode !== 'romaji') {
+            const kSpan = document.createElement('span');
+            kSpan.className = `kanji-text ${sz.k}`;
+            kSpan.textContent = tok.kanji;
+            kSpan.style.setProperty('--p', '0%');
+            tokEl.appendChild(kSpan);
+          }
+
+          if (state.displayMode !== 'kanji' && tok.romaji) {
+            const rSpan = document.createElement('span');
+            rSpan.className = `romaji-text ${sz.r}`;
+            rSpan.textContent = tok.romaji;
+            rSpan.style.setProperty('--p', '0%');
+            tokEl.appendChild(rSpan);
+          }
+
+          lineEl.appendChild(tokEl);
+        });
+
+        lyricsContainer.appendChild(lineEl);
+      });
+
+      state.activeLineIndex = -1;
+      updateKaraokeProgress();
+    }
+
+    function updateKaraokeProgress() {
+      const t = state.currentTime;
+      currentTimeLabel.textContent = formatTime(t);
+      seekSlider.max = state.duration || 1;
+      seekSlider.value = Math.min(t, state.duration || 1);
+
+      let newActiveIdx = -1;
+      for (let i = 0; i < state.lines.length; i++) {
+        if (t >= state.lines[i].start) {
+          newActiveIdx = i;
+        } else {
+          break;
+        }
+      }
+
+      const lineEls = lyricsContainer.children;
+      for (let i = 0; i < state.lines.length; i++) {
+        const line = state.lines[i];
+        const lineEl = lineEls[i];
+        if (!lineEl) continue;
+
+        lineEl.classList.remove('line-active', 'line-past', 'line-future');
+        if (i === newActiveIdx) {
+          lineEl.classList.add('line-active');
+        } else if (i < newActiveIdx) {
+          lineEl.classList.add('line-past');
+        } else {
+          lineEl.classList.add('line-future');
+        }
+
+        const tokEls = lineEl.children;
+        for (let j = 0; j < line.tokens.length; j++) {
+          const tok = line.tokens[j];
+          const tokEl = tokEls[j];
+          if (!tokEl) continue;
+
+          tokEl.classList.remove('tok-active', 'tok-done');
+          if (t >= tok.end) {
+            tokEl.classList.add('tok-done');
+          } else if (t >= tok.start && t < tok.end) {
+            tokEl.classList.add('tok-active');
+          }
+        }
+      }
+
+      if (newActiveIdx !== state.activeLineIndex && newActiveIdx >= 0 && lineEls[newActiveIdx]) {
+        state.activeLineIndex = newActiveIdx;
+        lineEls[newActiveIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    // =========================================================================
+    // 6. PLAYBACK LOOP
+    // =========================================================================
+    function updateTransportUI() {
+      if (state.isPlaying) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+      }
+    }
+
+    function tickLoop(nowPerf) {
+      if (!state.isPlaying) return;
+
+      if (state.sourceType === 'demo') {
+        const dt = ((nowPerf - lastTickPerf) / 1000) * state.playbackRate;
+        lastTickPerf = nowPerf;
+        state.currentTime += dt;
+
+        const currentBeat = Math.floor(state.currentTime / BEAT_SEC);
+        if (currentBeat >= nextBeatIndex) {
+          triggerDemoBeat(currentBeat);
+          nextBeatIndex = currentBeat + 1;
+        }
+
+        if (state.currentTime >= state.duration) {
+          state.currentTime = 0;
+          nextBeatIndex = 0;
+          state.isPlaying = false;
+          updateTransportUI();
+          updateKaraokeProgress();
+          return;
+        }
+      } else if (state.sourceType === 'spotify') {
+        const dt = (nowPerf - lastTickPerf) / 1000;
+        lastTickPerf = nowPerf;
+        state.currentTime = Math.min(state.duration, state.currentTime + dt);
+      } else {
+        state.currentTime = customAudio.currentTime;
+        if (customAudio.ended) {
+          state.isPlaying = false;
+          updateTransportUI();
+        }
+      }
+
+      updateKaraokeProgress();
+      demoTimer = requestAnimationFrame(tickLoop);
+    }
+
+    function togglePlay() {
+      initAudioCtx();
+      if (state.sourceType === 'spotify') {
+        spotifyApiRequest(state.isPlaying ? 'PUT' : 'PUT', state.isPlaying ? '/me/player/pause' : '/me/player/play')
+          .then(() => {
+            state.isPlaying = !state.isPlaying;
+            if (state.isPlaying) {
+              lastTickPerf = performance.now();
+              demoTimer = requestAnimationFrame(tickLoop);
+            } else {
+              cancelAnimationFrame(demoTimer);
+            }
+            updateTransportUI();
+          })
+          .catch(() => showToast('Spotify-Steuerung fehlgeschlagen (aktives Gerät prüfen).'));
+        return;
+      }
+      if (state.isPlaying) {
+        state.isPlaying = false;
+        cancelAnimationFrame(demoTimer);
+        if (state.sourceType === 'file') customAudio.pause();
+      } else {
+        if (state.currentTime >= state.duration - 0.1) {
+          state.currentTime = 0;
+          if (state.sourceType === 'file') customAudio.currentTime = 0;
+        }
+        state.isPlaying = true;
+        if (state.sourceType === 'demo') {
+          lastTickPerf = performance.now();
+          nextBeatIndex = Math.floor(state.currentTime / BEAT_SEC);
+        } else {
+          customAudio.playbackRate = state.playbackRate;
+          customAudio.play().catch(() => showToast('Audio konnte nicht gestartet werden.'));
+        }
+        demoTimer = requestAnimationFrame(tickLoop);
+      }
+      updateTransportUI();
+    }
+
+    function seekTo(sec) {
+      const clamped = Math.max(0, Math.min(sec, state.duration));
+      state.currentTime = clamped;
+      nextBeatIndex = Math.floor(clamped / BEAT_SEC);
+      if (state.sourceType === 'file') {
+        customAudio.currentTime = clamped;
+      } else if (state.sourceType === 'spotify') {
+        spotifyApiRequest('PUT', '/me/player/seek?position_ms=' + Math.floor(clamped * 1000)).catch(() => {});
+      }
+      updateKaraokeProgress();
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('playPauseBtn').addEventListener('click', togglePlay);
+    document.getElementById('rewindBtn').addEventListener('click', () => seekTo(state.currentTime - 5));
+    document.getElementById('forwardBtn').addEventListener('click', () => seekTo(state.currentTime + 5));
+
+    seekSlider.addEventListener('input', (e) => {
+      seekTo(parseFloat(e.target.value));
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.playbackRate = parseFloat(btn.dataset.speed);
+        if (state.sourceType === 'file') customAudio.playbackRate = state.playbackRate;
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.classList.remove('bg-slate-700', 'text-slate-100', 'font-semibold');
+          b.classList.add('text-slate-400');
+        });
+        btn.classList.add('bg-slate-700', 'text-slate-100', 'font-semibold');
+        btn.classList.remove('text-slate-400');
+      });
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.displayMode = btn.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.classList.remove('bg-sky-500/20', 'text-sky-300', 'border-sky-500/30');
+          b.classList.add('text-slate-400', 'border-transparent');
+        });
+        btn.classList.add('bg-sky-500/20', 'text-sky-300', 'border-sky-500/30');
+        btn.classList.remove('text-slate-400', 'border-transparent');
+        renderLyricsDom();
+      });
+    });
+
+    document.querySelectorAll('.size-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.fontSize = btn.dataset.size;
+        document.querySelectorAll('.size-btn').forEach(b => {
+          b.classList.remove('bg-slate-800', 'text-slate-100', 'font-semibold');
+          b.classList.add('text-slate-400');
+        });
+        btn.classList.add('bg-slate-800', 'text-slate-100', 'font-semibold');
+        btn.classList.remove('text-slate-400');
+        renderLyricsDom();
+      });
+    });
+
+    document.querySelectorAll('.theme-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        const theme = dot.dataset.themePick;
+        document.body.setAttribute('data-theme', theme);
+        document.querySelectorAll('.theme-dot').forEach(d => {
+          d.classList.remove('ring-2', 'ring-white/80');
+          d.classList.add('opacity-60');
+        });
+        dot.classList.add('ring-2', 'ring-white/80');
+        dot.classList.remove('opacity-60');
+      });
+    });
+
+    const stageView = document.getElementById('stageView');
+    const editorView = document.getElementById('editorView');
+    const tabStageBtn = document.getElementById('tabStageBtn');
+    const tabEditorBtn = document.getElementById('tabEditorBtn');
+
+    function switchTab(tab) {
+      if (tab === 'stage') {
+        stageView.classList.remove('hidden');
+        stageView.classList.add('flex');
+        editorView.classList.add('hidden');
+        editorView.classList.remove('flex');
+        tabStageBtn.classList.add('bg-sky-500/20', 'text-sky-300');
+        tabStageBtn.classList.remove('text-slate-400');
+        tabEditorBtn.classList.remove('bg-sky-500/20', 'text-sky-300');
+        tabEditorBtn.classList.add('text-slate-400');
+      } else {
+        editorView.classList.remove('hidden');
+        editorView.classList.add('flex');
+        stageView.classList.add('hidden');
+        stageView.classList.remove('flex');
+        tabEditorBtn.classList.add('bg-sky-500/20', 'text-sky-300');
+        tabEditorBtn.classList.remove('text-slate-400');
+        tabStageBtn.classList.remove('bg-sky-500/20', 'text-sky-300');
+        tabStageBtn.classList.add('text-slate-400');
+      }
+    }
+
+    tabStageBtn.addEventListener('click', () => switchTab('stage'));
+    tabEditorBtn.addEventListener('click', () => switchTab('editor'));
+
+    document.getElementById('audioFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      clearInterval(spotifyPollTimer);
+      if (state.isPlaying) togglePlay();
+
+      const url = URL.createObjectURL(file);
+      customAudio.src = url;
+      customAudio.onloadedmetadata = () => {
+        state.sourceType = 'file';
+        state.duration = customAudio.duration || 180;
+        state.currentTime = 0;
+        durationLabel.textContent = formatTime(state.duration);
+        document.getElementById('stageSongTitle').textContent = file.name;
+        document.getElementById('headerSubtitle').textContent = 'Lokale Audiodatei';
+        document.getElementById('useDemoBtn').classList.remove('hidden');
+        updateKaraokeProgress();
+        showToast('Audiodatei geladen! Lese Tags...');
+        readMp3TagsAndSearch(file, state.duration);
+      };
+    });
+
+    document.getElementById('useDemoBtn').addEventListener('click', () => {
+      clearInterval(spotifyPollTimer);
+      if (state.isPlaying) togglePlay();
+      state.sourceType = 'demo';
+      state.duration = DEMO_DURATION;
+      state.currentTime = 0;
+      durationLabel.textContent = formatTime(DEMO_DURATION);
+      document.getElementById('stageSongTitle').textContent = '夜空のメロディ — Yozora no Melody (Synth Demo)';
+      document.getElementById('headerSubtitle').textContent = 'Demo-Song · Enhanced LRC';
+      document.getElementById('useDemoBtn').classList.add('hidden');
+      updateKaraokeProgress();
+      showToast('Demo-Song aktiviert.');
+    });
+
+    const lrcTextarea = document.getElementById('lrcTextarea');
+    lrcTextarea.value = DEMO_LRC;
+
+    document.getElementById('applyLrcBtn').addEventListener('click', () => {
+      state.lines = parseEnhancedLrc(lrcTextarea.value);
+      try { localStorage.setItem('kashisync_lrc', lrcTextarea.value); } catch (_) {}
+      renderLyricsDom();
+      switchTab('stage');
+      showToast(`${state.lines.length} Zeilen übernommen!`);
+    });
+
+    document.getElementById('resetDemoLrcBtn').addEventListener('click', () => {
+      lrcTextarea.value = DEMO_LRC;
+      state.lines = parseEnhancedLrc(DEMO_LRC);
+      renderLyricsDom();
+      showToast('Demo-Text wiederhergestellt.');
+    });
+
+    document.getElementById('lrcFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        lrcTextarea.value = ev.target.result;
+        state.lines = parseEnhancedLrc(lrcTextarea.value);
+        renderLyricsDom();
+        showToast('LRC-Datei geladen!');
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('downloadLrcBtn').addEventListener('click', () => {
+      const blob = new Blob([lrcTextarea.value], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'karaoke_lyrics.lrc';
+      a.click();
+    });
+
+    const rawSyncInput = document.getElementById('rawSyncInput');
+    const syncCounter = document.getElementById('syncCounter');
+    const syncNextLinePreview = document.getElementById('syncNextLinePreview');
+
+    function initTapSync() {
+      const lines = rawSyncInput.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      state.syncLines = lines;
+      state.syncIndex = 0;
+      state.syncStampedLrc = [];
+      updateSyncUI();
+    }
+
+    function updateSyncUI() {
+      syncCounter.textContent = `${state.syncIndex} / ${state.syncLines.length}`;
+      if (state.syncIndex < state.syncLines.length) {
+        syncNextLinePreview.textContent = state.syncLines[state.syncIndex];
+      } else if (state.syncLines.length > 0) {
+        syncNextLinePreview.textContent = 'Alle Zeilen gestempelt! Oben übernehmen.';
+      } else {
+        syncNextLinePreview.textContent = 'Bitte zuerst Zeilen oben einfügen.';
+      }
+    }
+
+    function stampCurrentSyncLine() {
+      if (state.syncLines.length === 0) initTapSync();
+      if (state.syncIndex >= state.syncLines.length) return;
+
+      const ts = formatLrcTimestamp(state.currentTime);
+      const rawLine = state.syncLines[state.syncIndex];
+      state.syncStampedLrc.push(`[${ts}]${rawLine}`);
+      state.syncIndex++;
+      lrcTextarea.value = state.syncStampedLrc.join('\n');
+      updateSyncUI();
+
+      if (state.syncIndex >= state.syncLines.length) {
+        state.lines = parseEnhancedLrc(lrcTextarea.value);
+        renderLyricsDom();
+        showToast('Sync fertig & in Bühne geladen!');
+      }
+    }
+
+    document.getElementById('startSyncBtn').addEventListener('click', () => {
+      initTapSync();
+      seekTo(0);
+      if (!state.isPlaying) togglePlay();
+      showToast('Tap-to-Sync gestartet!');
+    });
+
+    document.getElementById('tapStampBtn').addEventListener('click', stampCurrentSyncLine);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.code === 'ArrowLeft') {
+        seekTo(state.currentTime - 5);
+      } else if (e.code === 'ArrowRight') {
+        seekTo(state.currentTime + 5);
+      } else if (e.key.toLowerCase() === 't' && !editorView.classList.contains('hidden')) {
+        stampCurrentSyncLine();
+      }
+    });
+
+    // =========================================================================
+    // 7b. AUTOMATIC KANJI -> ROMAJI ENGINE (Kuromoji + WanaKana)
+    // =========================================================================
+    let kuromojiTokenizer = null;
+    let kuromojiPromise = null;
+
+    function ensureTokenizer() {
+      if (kuromojiTokenizer) return Promise.resolve(kuromojiTokenizer);
+      if (kuromojiPromise) return kuromojiPromise;
+
+      if (typeof kuromoji === 'undefined' || typeof wanakana === 'undefined') {
+        showToast('Sprach-Bibliothek wird noch geladen oder ist blockiert.');
+        return Promise.reject(new Error('kuromoji/wanakana missing'));
+      }
+
+      showToast('Lade japanisches Wörterbuch (~17 MB, einmalig)...');
+      kuromojiPromise = new Promise((resolve, reject) => {
+        kuromoji.builder({ dicPath: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/' }).build((err, tokenizer) => {
+          if (err) {
+            kuromojiPromise = null;
+            reject(err);
+          } else {
+            kuromojiTokenizer = tokenizer;
+            showToast('Wörterbuch bereit!');
+            resolve(tokenizer);
+          }
+        });
+      });
+      return kuromojiPromise;
+    }
+
+    function convertJapaneseSegmentToPairs(segment, tokenizer) {
+      const clean = segment.trim();
+      if (!clean) return '';
+      if (clean.includes('|')) return clean;
+
+      const tokens = tokenizer.tokenize(clean);
+      const out = [];
+      for (const tok of tokens) {
+        const surf = tok.surface_form;
+        if (!surf || !surf.trim()) continue;
+
+        // Pure punctuation
+        if (/^[、。！？「」『』（）…・,.!?\s]+$/.test(surf)) {
+          out.push(`${surf}|`);
+          continue;
+        }
+
+        // Use pronunciation for particles (は->wa, へ->e, を->o), otherwise reading
+        const kanaSource = (tok.pos === '助詞' && tok.pronunciation)
+          ? tok.pronunciation
+          : (tok.reading || tok.pronunciation || surf);
+
+        let romaji = '';
+        if (wanakana.isJapanese(kanaSource)) {
+          romaji = wanakana.toRomaji(kanaSource);
+        } else {
+          romaji = surf;
+        }
+        romaji = romaji.trim().replace(/\s+/g, '_');
+        out.push(`${surf}|${romaji}`);
+      }
+      return out.join(' ');
+    }
+
+    function convertLyricsTextToPairs(fullText, tokenizer) {
+      return fullText.split(/\r?\n/).map(rawLine => {
+        const line = rawLine.trim();
+        if (!line) return '';
+        if (/^\[(ti|ar|al):.+\]$/i.test(line)) return line;
+
+        const lrcMatch = line.match(/^(\[\d+:\d+(?:\.\d+)?\])(.*)$/);
+        if (lrcMatch) {
+          const prefix = lrcMatch[1];
+          const body = lrcMatch[2].trim();
+          if (/<\d+:\d+(?:\.\d+)?>/.test(body)) {
+            // Enhanced LRC with <mm:ss.xx> tags
+            const convertedBody = body.replace(/(<\d+:\d+(?:\.\d+)?>)([^<]*)/g, (_, tag, seg) => {
+              const segTrim = seg.trim();
+              if (!segTrim) return tag;
+              return tag + convertJapaneseSegmentToPairs(segTrim, tokenizer) + ' ';
+            });
+            return prefix + convertedBody.trim();
+          }
+          return prefix + convertJapaneseSegmentToPairs(body, tokenizer);
+        }
+        return convertJapaneseSegmentToPairs(line, tokenizer);
+      }).join('\n');
+    }
+
+    document.getElementById('autoRomajiLrcBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('autoRomajiLrcBtn');
+      const prevLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Konvertiere...';
+      try {
+        const tokenizer = await ensureTokenizer();
+        lrcTextarea.value = convertLyricsTextToPairs(lrcTextarea.value, tokenizer);
+        state.lines = parseEnhancedLrc(lrcTextarea.value);
+        try { localStorage.setItem('kashisync_lrc', lrcTextarea.value); } catch (_) {}
+        renderLyricsDom();
+        showToast('Kanji automatisch in Romaji umgewandelt!');
+      } catch (err) {
+        showToast('Konvertierung fehlgeschlagen.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevLabel;
+      }
+    });
+
+    document.getElementById('autoRomajiSyncBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('autoRomajiSyncBtn');
+      const prevLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Lädt...';
+      try {
+        const tokenizer = await ensureTokenizer();
+        rawSyncInput.value = convertLyricsTextToPairs(rawSyncInput.value, tokenizer);
+        initTapSync();
+        showToast('Sync-Zeilen in Kanji|Romaji umgewandelt!');
+      } catch (err) {
+        showToast('Konvertierung fehlgeschlagen.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevLabel;
+      }
+    });
+
+    // =========================================================================
+    // 7c. LRCLIB LYRICS SEARCH & ID3 TAG READER
+    // =========================================================================
+    const lrcSearchInput = document.getElementById('lrcSearchInput');
+    const lrcSearchBtn = document.getElementById('lrcSearchBtn');
+    const lrcSearchResults = document.getElementById('lrcSearchResults');
+    const id3Badge = document.getElementById('id3Badge');
+
+    async function applyFetchedRecord(rec, autoConvert) {
+      if (rec.syncedLyrics) {
+        let content = rec.syncedLyrics;
+        if (autoConvert) {
+          try {
+            const tokenizer = await ensureTokenizer();
+            content = convertLyricsTextToPairs(content, tokenizer);
+          } catch (_) {}
+        }
+        lrcTextarea.value = content;
+        state.lines = parseEnhancedLrc(content);
+        try { localStorage.setItem('kashisync_lrc', content); } catch (_) {}
+        renderLyricsDom();
+        document.getElementById('stageSongTitle').textContent = `${rec.trackName} — ${rec.artistName}`;
+        showToast(`Synced Lyrics für "${rec.trackName}" geladen!`);
+      } else if (rec.plainLyrics) {
+        let plain = rec.plainLyrics;
+        if (autoConvert) {
+          try {
+            const tokenizer = await ensureTokenizer();
+            plain = convertLyricsTextToPairs(plain, tokenizer);
+          } catch (_) {}
+        }
+        rawSyncInput.value = plain;
+        initTapSync();
+        showToast('Nur Rohtext gefunden — in Tap-to-Sync geladen!');
+      } else {
+        showToast('Für diesen Track sind keine Lyrics hinterlegt.');
+      }
+    }
+
+    function renderLrcResults(records) {
+      lrcSearchResults.innerHTML = '';
+      if (!records || records.length === 0) {
+        lrcSearchResults.innerHTML = '<div class="p-3 text-xs text-slate-400">Keine Treffer gefunden.</div>';
+        lrcSearchResults.classList.remove('hidden');
+        return;
+      }
+
+      records.slice(0, 12).forEach(rec => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 sm:px-3.5 flex items-center justify-between gap-2 hover:bg-slate-900/80 transition';
+
+        const badge = rec.syncedLyrics
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Synced LRC</span>'
+          : (rec.plainLyrics
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30">Plain Text</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-400">Instrumental</span>');
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0 flex-1';
+        info.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-100 truncate">${rec.trackName || 'Unbekannt'}</span>
+            ${badge}
+          </div>
+          <div class="text-[11px] text-slate-400 truncate">${rec.artistName || ''} · ${formatTime(rec.duration || 0)}</div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = 'px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-medium shrink-0 transition';
+        btn.textContent = 'Laden + Romaji';
+        btn.disabled = rec.instrumental || (!rec.syncedLyrics && !rec.plainLyrics);
+        if (btn.disabled) btn.classList.add('opacity-40', 'cursor-not-allowed');
+
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          btn.textContent = 'Lädt...';
+          await applyFetchedRecord(rec, true);
+          btn.disabled = false;
+          btn.textContent = 'Laden + Romaji';
+          if (rec.syncedLyrics) switchTab('stage');
+        });
+
+        row.appendChild(info);
+        row.appendChild(btn);
+        lrcSearchResults.appendChild(row);
+      });
+      lrcSearchResults.classList.remove('hidden');
+    }
+
+    async function searchLrclib(query, autoPickDuration) {
+      const q = (query || '').trim();
+      if (!q) {
+        showToast('Bitte Titel oder Künstler eingeben.');
+        return;
+      }
+      lrcSearchBtn.disabled = true;
+      lrcSearchBtn.textContent = 'Suche...';
+      try {
+        const resp = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(q));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        renderLrcResults(data);
+
+        if (autoPickDuration && Array.isArray(data) && data.length > 0) {
+          const synced = data.filter(r => r.syncedLyrics);
+          if (synced.length > 0) {
+            synced.sort((a, b) => Math.abs((a.duration || 0) - autoPickDuration) - Math.abs((b.duration || 0) - autoPickDuration));
+            await applyFetchedRecord(synced[0], true);
+          } else {
+            showToast('Treffer gefunden, aber ohne Zeitstempel — siehe LRC & Sync.');
+          }
+        }
+      } catch (err) {
+        lrcSearchResults.innerHTML = '<div class="p-3 text-xs text-rose-300">LRCLIB-Abruf fehlgeschlagen (Netzwerk/CORS).</div>';
+        lrcSearchResults.classList.remove('hidden');
+        showToast('Fehler bei LRCLIB-Suche.');
+      } finally {
+        lrcSearchBtn.disabled = false;
+        lrcSearchBtn.textContent = 'Suchen';
+      }
+    }
+
+    function readMp3TagsAndSearch(file, durationSec) {
+      const fallbackName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      if (typeof jsmediatags === 'undefined') {
+        lrcSearchInput.value = fallbackName;
+        searchLrclib(fallbackName, durationSec);
+        return;
+      }
+      jsmediatags.read(file, {
+        onSuccess: (tag) => {
+          const t = tag.tags || {};
+          const title = (t.title || '').trim();
+          const artist = (t.artist || '').trim();
+          const query = [artist, title].filter(Boolean).join(' ') || fallbackName;
+          if (title || artist) {
+            id3Badge.textContent = `ID3: ${[title, artist].filter(Boolean).join(' · ')}`;
+            id3Badge.classList.remove('hidden');
+            document.getElementById('stageSongTitle').textContent = [title, artist].filter(Boolean).join(' — ');
+          }
+          lrcSearchInput.value = query;
+          searchLrclib(query, durationSec);
+        },
+        onError: () => {
+          lrcSearchInput.value = fallbackName;
+          searchLrclib(fallbackName, durationSec);
+        }
+      });
+    }
+
+    lrcSearchBtn.addEventListener('click', () => searchLrclib(lrcSearchInput.value, null));
+    lrcSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchLrclib(lrcSearchInput.value, null);
+    });
+
+    // =========================================================================
+    // 7d. SPOTIFY PKCE OAUTH & COMPANION MODE
+    // =========================================================================
+    const spotifyModal = document.getElementById('spotifyModal');
+    const spotifyClientIdInput = document.getElementById('spotifyClientIdInput');
+    const spotifyRedirectPreview = document.getElementById('spotifyRedirectPreview');
+    const spotifyConnectedBox = document.getElementById('spotifyConnectedBox');
+    const spotifyDeviceLabel = document.getElementById('spotifyDeviceLabel');
+    const spotifyBtnLabel = document.getElementById('spotifyBtnLabel');
+
+    let spotifyPollTimer = null;
+    let lastSpotifyTrackId = null;
+
+    function getRedirectUri() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    spotifyRedirectPreview.value = getRedirectUri();
+    try {
+      const savedCid = localStorage.getItem('kashisync_sp_cid');
+      if (savedCid) spotifyClientIdInput.value = savedCid;
+    } catch (_) {}
+
+    function randomString(len) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      const arr = new Uint8Array(len);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, x => chars[x % chars.length]).join('');
+    }
+
+    async function sha256Base64Url(plain) {
+      const data = new TextEncoder().encode(plain);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function startSpotifyPkceLogin() {
+      const clientId = spotifyClientIdInput.value.trim();
+      if (!clientId) {
+        showToast('Bitte zuerst deine Spotify Client ID eingeben.');
+        return;
+      }
+      const redirectUri = getRedirectUri();
+      const verifier = randomString(64);
+      const challenge = await sha256Base64Url(verifier);
+
+      try {
+        localStorage.setItem('kashisync_sp_cid', clientId);
+        localStorage.setItem('kashisync_sp_verifier', verifier);
+        localStorage.setItem('kashisync_sp_redirect', redirectUri);
+      } catch (_) {}
+
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        scope: 'user-read-playback-state user-modify-playback-state user-read-currently-playing',
+        redirect_uri: redirectUri,
+        code_challenge_method: 'S256',
+        code_challenge: challenge
+      });
+      window.location.href = 'https://accounts.spotify.com/authorize?' + params.toString();
+    }
+
+    async function exchangeSpotifyCode(code) {
+      let clientId = '', verifier = '', redirectUri = getRedirectUri();
+      try {
+        clientId = localStorage.getItem('kashisync_sp_cid') || '';
+        verifier = localStorage.getItem('kashisync_sp_verifier') || '';
+        redirectUri = localStorage.getItem('kashisync_sp_redirect') || redirectUri;
+      } catch (_) {}
+
+      if (!clientId || !verifier) return false;
+      const body = new URLSearchParams({
+        client_id: clientId,
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: verifier
+      });
+
+      const resp = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body
+      });
+      if (!resp.ok) throw new Error('Token exchange failed');
+      const data = await resp.json();
+      saveSpotifyTokens(data);
+      window.history.replaceState({}, '', window.location.pathname);
+      return true;
+    }
+
+    function saveSpotifyTokens(data) {
+      try {
+        localStorage.setItem('kashisync_sp_token', data.access_token);
+        if (data.refresh_token) localStorage.setItem('kashisync_sp_refresh', data.refresh_token);
+        const exp = Date.now() + (data.expires_in || 3600) * 1000;
+        localStorage.setItem('kashisync_sp_expires', String(exp));
+      } catch (_) {}
+    }
+
+    async function getValidSpotifyToken() {
+      let token = '', refresh = '', expires = 0, clientId = '';
+      try {
+        token = localStorage.getItem('kashisync_sp_token') || '';
+        refresh = localStorage.getItem('kashisync_sp_refresh') || '';
+        expires = parseInt(localStorage.getItem('kashisync_sp_expires') || '0', 10);
+        clientId = localStorage.getItem('kashisync_sp_cid') || '';
+      } catch (_) {}
+
+      if (!token) return null;
+      if (Date.now() < expires - 60000) return token;
+      if (!refresh || !clientId) return null;
+
+      const resp = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: refresh,
+          client_id: clientId
+        })
+      });
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      saveSpotifyTokens(data);
+      return data.access_token;
+    }
+
+    async function spotifyApiRequest(method, endpoint) {
+      const token = await getValidSpotifyToken();
+      if (!token) throw new Error('Not authenticated');
+      const resp = await fetch('https://api.spotify.com/v1' + endpoint, {
+        method,
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (resp.status === 204) return null;
+      if (!resp.ok) throw new Error('Spotify API ' + resp.status);
+      return resp.json();
+    }
+
+    async function pollSpotifyState() {
+      try {
+        const data = await spotifyApiRequest('GET', '/me/player');
+        if (!data || !data.item) {
+          spotifyDeviceLabel.textContent = 'Keine aktive Wiedergabe';
+          return;
+        }
+        spotifyDeviceLabel.textContent = (data.device && data.device.name) ? data.device.name : 'Spotify App';
+        state.duration = (data.item.duration_ms || 180000) / 1000;
+        durationLabel.textContent = formatTime(state.duration);
+        state.currentTime = (data.progress_ms || 0) / 1000;
+        lastTickPerf = performance.now();
+
+        if (data.is_playing !== state.isPlaying) {
+          state.isPlaying = data.is_playing;
+          updateTransportUI();
+          if (state.isPlaying) {
+            demoTimer = requestAnimationFrame(tickLoop);
+          } else {
+            cancelAnimationFrame(demoTimer);
+          }
+        }
+        updateKaraokeProgress();
+
+        if (data.item.id !== lastSpotifyTrackId) {
+          lastSpotifyTrackId = data.item.id;
+          const title = data.item.name;
+          const artist = (data.item.artists || []).map(a => a.name).join(', ');
+          document.getElementById('stageSongTitle').textContent = `${title} — ${artist}`;
+          document.getElementById('headerSubtitle').textContent = `Spotify · ${spotifyDeviceLabel.textContent}`;
+          lrcSearchInput.value = `${artist} ${title}`;
+          searchLrclib(`${artist} ${title}`, state.duration);
+        }
+      } catch (_) {}
+    }
+
+    function activateSpotifyCompanion() {
+      if (state.sourceType !== 'spotify') {
+        if (state.isPlaying) {
+          state.isPlaying = false;
+          cancelAnimationFrame(demoTimer);
+          if (state.sourceType === 'file') customAudio.pause();
+        }
+        state.sourceType = 'spotify';
+      }
+      spotifyConnectedBox.classList.remove('hidden');
+      spotifyBtnLabel.textContent = 'Spotify Aktiv';
+      document.getElementById('useDemoBtn').classList.remove('hidden');
+      clearInterval(spotifyPollTimer);
+      pollSpotifyState();
+      spotifyPollTimer = setInterval(pollSpotifyState, 900);
+    }
+
+    function disconnectSpotify() {
+      clearInterval(spotifyPollTimer);
+      try {
+        localStorage.removeItem('kashisync_sp_token');
+        localStorage.removeItem('kashisync_sp_refresh');
+        localStorage.removeItem('kashisync_sp_expires');
+      } catch (_) {}
+      spotifyConnectedBox.classList.add('hidden');
+      spotifyBtnLabel.textContent = 'Spotify';
+      lastSpotifyTrackId = null;
+      if (state.sourceType === 'spotify') {
+        document.getElementById('useDemoBtn').click();
+      }
+      showToast('Spotify getrennt.');
+    }
+
+    document.getElementById('spotifyModalBtn').addEventListener('click', () => {
+      spotifyRedirectPreview.value = getRedirectUri();
+      spotifyModal.classList.remove('hidden');
+    });
+    document.getElementById('closeSpotifyModalBtn').addEventListener('click', () => spotifyModal.classList.add('hidden'));
+    spotifyModal.addEventListener('click', (e) => {
+      if (e.target === spotifyModal) spotifyModal.classList.add('hidden');
+    });
+    document.getElementById('copyRedirectBtn').addEventListener('click', () => {
+      const val = spotifyRedirectPreview.value;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(() => showToast('Redirect URI kopiert!')).catch(() => {});
+      } else {
+        spotifyRedirectPreview.select();
+        document.execCommand('copy');
+        showToast('Redirect URI kopiert!');
+      }
+    });
+    document.getElementById('spotifyLoginBtn').addEventListener('click', startSpotifyPkceLogin);
+    document.getElementById('spotifyDisconnectBtn').addEventListener('click', disconnectSpotify);
+    document.getElementById('spotifyPrevBtn').addEventListener('click', () => spotifyApiRequest('POST', '/me/player/previous').then(() => setTimeout(pollSpotifyState, 300)).catch(() => {}));
+    document.getElementById('spotifyNextBtn').addEventListener('click', () => spotifyApiRequest('POST', '/me/player/next').then(() => setTimeout(pollSpotifyState, 300)).catch(() => {}));
+
+    // Handle OAuth callback or existing session on page load
+    (async function checkSpotifyAuthOnLoad() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) {
+        try {
+          const ok = await exchangeSpotifyCode(code);
+          if (ok) {
+            activateSpotifyCompanion();
+            showToast('Spotify verbunden!');
+          }
+        } catch (_) {
+          showToast('Spotify-Login fehlgeschlagen.');
+        }
+      } else {
+        const token = await getValidSpotifyToken();
+        if (token) activateSpotifyCompanion();
+      }
+    })();
+
+    // =========================================================================
+    // 8. INIT
+    // =========================================================================
+    try {
+      const saved = localStorage.getItem('kashisync_lrc');
+      if (saved && saved.trim()) lrcTextarea.value = saved;
+    } catch (_) {}
+
+    state.lines = parseEnhancedLrc(lrcTextarea.value);
+    durationLabel.textContent = formatTime(state.duration);
+    renderLyricsDom();
+  </script>
+</body>
+</html>
