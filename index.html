@@ -148,6 +148,25 @@
     /* Hide scrollbar for clean stage */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    #readingProgressBar {
+      width: 35%;
+      animation: reading-progress-slide 1.8s ease-in-out infinite;
+    }
+
+    @keyframes reading-progress-slide {
+      0% { transform: translateX(-140%); }
+      50% { transform: translateX(110%); }
+      100% { transform: translateX(320%); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #readingProgressBar {
+        width: 50%;
+        animation: none;
+        transform: none;
+      }
+    }
   </style>
 </head>
 <body data-theme="cyan" class="flex flex-col">
@@ -291,6 +310,13 @@
         <button id="lrcSearchBtn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs sm:text-sm font-semibold transition shrink-0">Suchen</button>
       </div>
       <div id="lrcSearchResults" class="hidden max-h-48 overflow-y-auto divide-y divide-slate-800/80 rounded-xl bg-slate-950/70 border border-slate-800"></div>
+    </div>
+
+    <div id="readingProgress" role="status" aria-live="polite" aria-atomic="true" class="hidden rounded-xl bg-indigo-500/10 border border-indigo-400/25 px-3.5 py-3">
+      <p id="readingProgressText" class="text-xs text-indigo-100 mb-2"></p>
+      <div id="readingProgressTrack" role="progressbar" aria-label="Lesung wird erstellt" aria-valuetext="" class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+        <div id="readingProgressBar" class="h-full rounded-full bg-gradient-to-r from-indigo-400 to-sky-300"></div>
+      </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1157,6 +1183,27 @@
     let readingRequestId = 0;
     const readingRequests = new Map();
     const readingFormatSelect = document.getElementById('readingFormatSelect');
+    const readingProgress = document.getElementById('readingProgress');
+    const readingProgressText = document.getElementById('readingProgressText');
+    const readingProgressTrack = document.getElementById('readingProgressTrack');
+
+    function updateReadingProgress(phase) {
+      const messages = {
+        'loading-libraries': 'Lade Konvertierungsbibliotheken im Hintergrund...',
+        'loading-dictionary': 'Lade das japanische Wörterbuch. Beim ersten Mal kann es etwas dauern...',
+        ready: 'Wörterbuch bereit. Erstelle Lesungen...',
+        converting: 'Erstelle Lesungen...'
+      };
+      const message = messages[phase];
+      if (!message) return;
+      readingProgressText.textContent = message;
+      readingProgressTrack.setAttribute('aria-valuetext', message);
+      readingProgress.classList.remove('hidden');
+    }
+
+    function hideReadingProgress() {
+      if (readingRequests.size === 0) readingProgress.classList.add('hidden');
+    }
 
     function ensureReadingWorker() {
       if (readingWorker) return readingWorker;
@@ -1166,12 +1213,17 @@
 
       readingWorker = new Worker(new URL('./kana-converter-worker.js', window.location.href));
       readingWorker.addEventListener('message', (event) => {
-        const { id, result, error } = event.data;
+        const { id, result, error, progress } = event.data;
         const request = readingRequests.get(id);
         if (!request) return;
+        if (progress) {
+          updateReadingProgress(progress);
+          return;
+        }
         readingRequests.delete(id);
         if (error) request.reject(new Error(error));
         else request.resolve(result);
+        hideReadingProgress();
       });
       readingWorker.addEventListener('error', (event) => {
         const error = new Error(event.message || 'Der Lesungs-Worker ist fehlgeschlagen.');
@@ -1179,12 +1231,13 @@
         readingWorker = null;
         for (const request of readingRequests.values()) request.reject(error);
         readingRequests.clear();
+        hideReadingProgress();
       });
       return readingWorker;
     }
 
     function convertLyricsTextToPairs(fullText, readingFormat) {
-      showToast('Lade japanisches Wörterbuch im Hintergrund (einmalig)...');
+      showToast('Erstelle Lesungen im Hintergrund...');
       const worker = ensureReadingWorker();
       const id = ++readingRequestId;
       return new Promise((resolve, reject) => {
@@ -1193,6 +1246,7 @@
           worker.postMessage({ id, text: fullText, format: readingFormat });
         } catch (error) {
           readingRequests.delete(id);
+          hideReadingProgress();
           reject(error);
         }
       });

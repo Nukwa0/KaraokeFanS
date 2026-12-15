@@ -3,22 +3,34 @@ const WANAKANA_SCRIPT = 'https://cdn.jsdelivr.net/npm/wanakana@4.0.2/umd/wanakan
 const DICTIONARY_PATH = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/';
 
 let tokenizerPromise = null;
+let tokenizerState = 'idle';
 
-function ensureTokenizer() {
-  if (tokenizerPromise) return tokenizerPromise;
+function ensureTokenizer(onProgress) {
+  if (tokenizerPromise) {
+    onProgress(tokenizerState);
+    return tokenizerPromise;
+  }
 
+  tokenizerState = 'loading-libraries';
+  onProgress(tokenizerState);
   tokenizerPromise = new Promise((resolve, reject) => {
     try {
       importScripts(KUROMOJI_SCRIPT, WANAKANA_SCRIPT);
+      tokenizerState = 'loading-dictionary';
+      onProgress(tokenizerState);
       kuromoji.builder({ dicPath: DICTIONARY_PATH }).build((error, tokenizer) => {
         if (error) reject(error);
-        else resolve(tokenizer);
+        else {
+          tokenizerState = 'ready';
+          resolve(tokenizer);
+        }
       });
     } catch (error) {
       reject(error);
     }
   }).catch((error) => {
     tokenizerPromise = null;
+    tokenizerState = 'idle';
     throw error;
   });
 
@@ -102,7 +114,8 @@ self.addEventListener('message', async (event) => {
   try {
     if (typeof text !== 'string') throw new Error('Kein Text zur Konvertierung übergeben.');
     if (format !== 'kana' && format !== 'romaji') throw new Error('Unbekanntes Lesungsformat.');
-    const tokenizer = await ensureTokenizer();
+    const tokenizer = await ensureTokenizer((progress) => self.postMessage({ id, progress }));
+    self.postMessage({ id, progress: 'converting' });
     const result = convertLyricsTextToPairs(text, tokenizer, format);
     self.postMessage({ id, result });
   } catch (error) {
