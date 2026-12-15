@@ -282,7 +282,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-semibold text-slate-100">Songtext-Suche (LRCLIB)</h2>
-          <p class="text-xs text-slate-400">Sucht automatisch synchronisierte LRC-Texte und wandelt Kanji auf Wunsch direkt in Romaji um.</p>
+          <p class="text-xs text-slate-400">Sucht automatisch synchronisierte LRC-Texte und kann auf Wunsch Lesungen ergänzen.</p>
         </div>
         <span id="id3Badge" class="hidden text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 self-start sm:self-center"></span>
       </div>
@@ -313,7 +313,14 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
             <button id="applyLrcBtn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition">Übernehmen &amp; Parsen</button>
-            <button id="autoRomajiLrcBtn" class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition">Auto-Romaji (Kanji → Romaji)</button>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+              Lesung
+              <select id="readingFormatSelect" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-slate-100 focus:outline-none focus:border-indigo-400">
+                <option value="kana" selected>Hiragana</option>
+                <option value="romaji">Romaji</option>
+              </select>
+            </label>
+            <button id="autoRomajiLrcBtn" class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition">Lesung erzeugen</button>
           </div>
           <div class="flex items-center gap-2">
             <button id="resetDemoLrcBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Demo wiederherstellen</button>
@@ -327,7 +334,7 @@
         <div>
           <h2 class="text-sm font-semibold text-slate-100">Tap-to-Sync Modus</h2>
           <p class="text-xs text-slate-400 mt-1">
-            Füge unten rohe Zeilen im Format <code class="text-sky-300">Kanji | Romaji</code> ein, starte die Musik und tippe bei jedem Zeilenanfang auf den großen Button (oder drücke <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">T</kbd> am PC).
+            Füge unten rohe Zeilen ein, starte die Musik und tippe bei jedem Zeilenanfang auf den großen Button (oder drücke <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">T</kbd> am PC). Lesungen können danach als Hiragana oder Romaji erzeugt werden.
           </p>
         </div>
 
@@ -342,7 +349,7 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <button id="autoRomajiSyncBtn" class="px-3 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition">Auto-Romaji</button>
+          <button id="autoRomajiSyncBtn" class="px-3 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition">Lesung erzeugen</button>
           <button id="startSyncBtn" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200">Sync neu starten</button>
           <button id="tapStampBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:brightness-110 text-white text-sm font-bold shadow-lg shadow-pink-500/20 active:scale-95 transition">
             JETZT STEMPELN (Tap / Taste T)
@@ -1144,94 +1151,51 @@
     });
 
     // =========================================================================
-    // 7b. AUTOMATIC KANJI -> ROMAJI ENGINE (Kuromoji + WanaKana)
+    // 7b. AUTOMATIC KANJI -> READING ENGINE (lazy-loaded Web Worker)
     // =========================================================================
-    let kuromojiTokenizer = null;
-    let kuromojiPromise = null;
+    let readingWorker = null;
+    let readingRequestId = 0;
+    const readingRequests = new Map();
+    const readingFormatSelect = document.getElementById('readingFormatSelect');
 
-    function ensureTokenizer() {
-      if (kuromojiTokenizer) return Promise.resolve(kuromojiTokenizer);
-      if (kuromojiPromise) return kuromojiPromise;
-
-      if (typeof kuromoji === 'undefined' || typeof wanakana === 'undefined') {
-        showToast('Sprach-Bibliothek wird noch geladen oder ist blockiert.');
-        return Promise.reject(new Error('kuromoji/wanakana missing'));
+    function ensureReadingWorker() {
+      if (readingWorker) return readingWorker;
+      if (typeof Worker === 'undefined') {
+        throw new Error('Dieser Browser unterstützt keine Web Worker.');
       }
 
-      showToast('Lade japanisches Wörterbuch (~17 MB, einmalig)...');
-      kuromojiPromise = new Promise((resolve, reject) => {
-        kuromoji.builder({ dicPath: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/' }).build((err, tokenizer) => {
-          if (err) {
-            kuromojiPromise = null;
-            reject(err);
-          } else {
-            kuromojiTokenizer = tokenizer;
-            showToast('Wörterbuch bereit!');
-            resolve(tokenizer);
-          }
-        });
+      readingWorker = new Worker(new URL('./kana-converter-worker.js', window.location.href));
+      readingWorker.addEventListener('message', (event) => {
+        const { id, result, error } = event.data;
+        const request = readingRequests.get(id);
+        if (!request) return;
+        readingRequests.delete(id);
+        if (error) request.reject(new Error(error));
+        else request.resolve(result);
       });
-      return kuromojiPromise;
+      readingWorker.addEventListener('error', (event) => {
+        const error = new Error(event.message || 'Der Lesungs-Worker ist fehlgeschlagen.');
+        readingWorker.terminate();
+        readingWorker = null;
+        for (const request of readingRequests.values()) request.reject(error);
+        readingRequests.clear();
+      });
+      return readingWorker;
     }
 
-    function convertJapaneseSegmentToPairs(segment, tokenizer) {
-      const clean = segment.trim();
-      if (!clean) return '';
-      if (clean.includes('|')) return clean;
-
-      const tokens = tokenizer.tokenize(clean);
-      const out = [];
-      for (const tok of tokens) {
-        const surf = tok.surface_form;
-        if (!surf || !surf.trim()) continue;
-
-        // Pure punctuation
-        if (/^[、。！？「」『』（）…・,.!?\s]+$/.test(surf)) {
-          out.push(`${surf}|`);
-          continue;
+    function convertLyricsTextToPairs(fullText, readingFormat) {
+      showToast('Lade japanisches Wörterbuch im Hintergrund (einmalig)...');
+      const worker = ensureReadingWorker();
+      const id = ++readingRequestId;
+      return new Promise((resolve, reject) => {
+        readingRequests.set(id, { resolve, reject });
+        try {
+          worker.postMessage({ id, text: fullText, format: readingFormat });
+        } catch (error) {
+          readingRequests.delete(id);
+          reject(error);
         }
-
-        // Use pronunciation for particles (は->wa, へ->e, を->o), otherwise reading
-        const kanaSource = (tok.pos === '助詞' && tok.pronunciation)
-          ? tok.pronunciation
-          : (tok.reading || tok.pronunciation || surf);
-
-        let romaji = '';
-        if (wanakana.isJapanese(kanaSource)) {
-          romaji = wanakana.toRomaji(kanaSource);
-        } else {
-          romaji = surf;
-        }
-        romaji = romaji.trim().replace(/\s+/g, '_');
-        out.push(`${surf}|${romaji}`);
-      }
-      return out.join(' ');
-    }
-
-    function convertLyricsTextToPairs(fullText, tokenizer) {
-      return fullText.split(/\r?\n/).map(rawLine => {
-        const line = rawLine.replace(/^[\uFEFF\u200B]+/, '').trim();
-        if (!line) return '';
-        if (/^\[(ti|ar|al|by|offset|length):.*\]$/i.test(line)) return line;
-
-        const lrcMatch = line.match(/^((?:\[\s*\d+\s*:\s*\d+(?:[.:]\d+)?\s*\])+)(.*)$/);
-        if (lrcMatch) {
-          const prefix = lrcMatch[1].replace(/\s+/g, '');
-          const body = lrcMatch[2].trim();
-          if (!body) return prefix;
-          if (/<\s*\d+\s*:\s*\d+(?:[.:]\d+)?\s*>/.test(body)) {
-            const convertedBody = body.replace(/(<\s*\d+\s*:\s*\d+(?:[.:]\d+)?\s*>)([^<]*)/g, (_, tag, seg) => {
-              const cleanTag = tag.replace(/\s+/g, '');
-              const segTrim = seg.trim();
-              if (!segTrim) return cleanTag;
-              return cleanTag + convertJapaneseSegmentToPairs(segTrim, tokenizer) + ' ';
-            });
-            return prefix + convertedBody.trim();
-          }
-          return prefix + convertJapaneseSegmentToPairs(body, tokenizer);
-        }
-        return convertJapaneseSegmentToPairs(line, tokenizer);
-      }).join('\n');
+      });
     }
 
     document.getElementById('autoRomajiLrcBtn').addEventListener('click', async () => {
@@ -1240,14 +1204,13 @@
       btn.disabled = true;
       btn.textContent = 'Konvertiere...';
       try {
-        const tokenizer = await ensureTokenizer();
-        lrcTextarea.value = convertLyricsTextToPairs(lrcTextarea.value, tokenizer);
+        lrcTextarea.value = await convertLyricsTextToPairs(lrcTextarea.value, readingFormatSelect.value);
         state.lines = parseEnhancedLrc(lrcTextarea.value);
         try { localStorage.setItem('kashisync_lrc', lrcTextarea.value); } catch (_) {}
         renderLyricsDom();
-        showToast('Kanji automatisch in Romaji umgewandelt!');
+        showToast('Lesungen ergänzt!');
       } catch (err) {
-        showToast('Konvertierung fehlgeschlagen.');
+        showToast('Lesung fehlgeschlagen: ' + err.message);
       } finally {
         btn.disabled = false;
         btn.textContent = prevLabel;
@@ -1260,12 +1223,11 @@
       btn.disabled = true;
       btn.textContent = 'Lädt...';
       try {
-        const tokenizer = await ensureTokenizer();
-        rawSyncInput.value = convertLyricsTextToPairs(rawSyncInput.value, tokenizer);
+        rawSyncInput.value = await convertLyricsTextToPairs(rawSyncInput.value, readingFormatSelect.value);
         initTapSync();
-        showToast('Sync-Zeilen in Kanji|Romaji umgewandelt!');
+        showToast('Lesungen für Sync-Zeilen ergänzt!');
       } catch (err) {
-        showToast('Konvertierung fehlgeschlagen.');
+        showToast('Lesung fehlgeschlagen: ' + err.message);
       } finally {
         btn.disabled = false;
         btn.textContent = prevLabel;
@@ -1283,29 +1245,37 @@
     async function applyFetchedRecord(rec, autoConvert) {
       if (rec.syncedLyrics) {
         let content = rec.syncedLyrics;
+        let conversionError = null;
         if (autoConvert) {
           try {
-            const tokenizer = await ensureTokenizer();
-            content = convertLyricsTextToPairs(content, tokenizer);
-          } catch (_) {}
+            content = await convertLyricsTextToPairs(content, readingFormatSelect.value);
+          } catch (err) {
+            conversionError = err;
+          }
         }
         lrcTextarea.value = content;
         state.lines = parseEnhancedLrc(content);
         try { localStorage.setItem('kashisync_lrc', content); } catch (_) {}
         renderLyricsDom();
         document.getElementById('stageSongTitle').textContent = `${rec.trackName} — ${rec.artistName}`;
-        showToast(`Synced Lyrics für "${rec.trackName}" geladen!`);
+        showToast(conversionError
+          ? `Lyrics geladen, Lesung fehlgeschlagen: ${conversionError.message}`
+          : `Synced Lyrics für "${rec.trackName}" geladen!`);
       } else if (rec.plainLyrics) {
         let plain = rec.plainLyrics;
+        let conversionError = null;
         if (autoConvert) {
           try {
-            const tokenizer = await ensureTokenizer();
-            plain = convertLyricsTextToPairs(plain, tokenizer);
-          } catch (_) {}
+            plain = await convertLyricsTextToPairs(plain, readingFormatSelect.value);
+          } catch (err) {
+            conversionError = err;
+          }
         }
         rawSyncInput.value = plain;
         initTapSync();
-        showToast('Nur Rohtext gefunden — in Tap-to-Sync geladen!');
+        showToast(conversionError
+          ? `Rohtext geladen, Lesung fehlgeschlagen: ${conversionError.message}`
+          : 'Nur Rohtext gefunden — in Tap-to-Sync geladen!');
       } else {
         showToast('Für diesen Track sind keine Lyrics hinterlegt.');
       }
@@ -1357,7 +1327,7 @@
 
         const btn = document.createElement('button');
         btn.className = 'px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-medium shrink-0 transition';
-        btn.textContent = 'Laden + Romaji';
+        btn.textContent = 'Laden + Lesung';
         btn.disabled = rec.instrumental || (!rec.syncedLyrics && !rec.plainLyrics);
         if (btn.disabled) btn.classList.add('opacity-40', 'cursor-not-allowed');
 
@@ -1366,7 +1336,7 @@
           btn.textContent = 'Lädt...';
           await applyFetchedRecord(rec, true);
           btn.disabled = false;
-          btn.textContent = 'Laden + Romaji';
+          btn.textContent = 'Laden + Lesung';
           if (rec.syncedLyrics) switchTab('stage');
         });
 
