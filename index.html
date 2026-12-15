@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KashiSync — Japanisches Fansub-Karaoke</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/wanakana@4.0.2/umd/wanakana.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsmediatags@3.7.0/dist/jsmediatags.min.js"></script>
   <style>
     :root {
@@ -1144,91 +1142,134 @@
     // =========================================================================
     // 7b. AUTOMATIC KANJI -> ROMAJI ENGINE (Kuromoji + WanaKana)
     // =========================================================================
-    let kuromojiTokenizer = null;
-    let kuromojiPromise = null;
+    let romajiWorker = null;
+    let romajiWorkerUrl = null;
+    let romajiRequestId = 0;
+    let romajiDictionaryLoaded = false;
+    const romajiPending = new Map();
 
-    function ensureTokenizer() {
-      if (kuromojiTokenizer) return Promise.resolve(kuromojiTokenizer);
-      if (kuromojiPromise) return kuromojiPromise;
-
-      if (typeof kuromoji === 'undefined' || typeof wanakana === 'undefined') {
-        showToast('Sprach-Bibliothek wird noch geladen oder ist blockiert.');
-        return Promise.reject(new Error('kuromoji/wanakana missing'));
+    function createRomajiWorker() {
+      if (romajiWorker) return;
+      if (typeof Worker === 'undefined') {
+        throw new Error('Web Workers are not supported');
       }
 
-      showToast('Lade japanisches Wörterbuch (~17 MB, einmalig)...');
-      kuromojiPromise = new Promise((resolve, reject) => {
-        kuromoji.builder({ dicPath: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/' }).build((err, tokenizer) => {
-          if (err) {
-            kuromojiPromise = null;
-            reject(err);
-          } else {
-            kuromojiTokenizer = tokenizer;
-            showToast('Wörterbuch bereit!');
-            resolve(tokenizer);
-          }
-        });
-      });
-      return kuromojiPromise;
-    }
+      const workerSource = `
+        importScripts(
+          'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js',
+          'https://cdn.jsdelivr.net/npm/wanakana@4.0.2/umd/wanakana.min.js'
+        );
 
-    function convertJapaneseSegmentToPairs(segment, tokenizer) {
-      const clean = segment.trim();
-      if (!clean) return '';
-      if (clean.includes('|')) return clean;
+        let tokenizer = null;
+        let building = null;
 
-      const tokens = tokenizer.tokenize(clean);
-      const out = [];
-      for (const tok of tokens) {
-        const surf = tok.surface_form;
-        if (!surf || !surf.trim()) continue;
-
-        // Pure punctuation
-        if (/^[、。！？「」『』（）…・,.!?\s]+$/.test(surf)) {
-          out.push(`${surf}|`);
-          continue;
-        }
-
-        // Use pronunciation for particles (は->wa, へ->e, を->o), otherwise reading
-        const kanaSource = (tok.pos === '助詞' && tok.pronunciation)
-          ? tok.pronunciation
-          : (tok.reading || tok.pronunciation || surf);
-
-        let romaji = '';
-        if (wanakana.isJapanese(kanaSource)) {
-          romaji = wanakana.toRomaji(kanaSource);
-        } else {
-          romaji = surf;
-        }
-        romaji = romaji.trim().replace(/\s+/g, '_');
-        out.push(`${surf}|${romaji}`);
-      }
-      return out.join(' ');
-    }
-
-    function convertLyricsTextToPairs(fullText, tokenizer) {
-      return fullText.split(/\r?\n/).map(rawLine => {
-        const line = rawLine.trim();
-        if (!line) return '';
-        if (/^\[(ti|ar|al):.+\]$/i.test(line)) return line;
-
-        const lrcMatch = line.match(/^(\[\d+:\d+(?:\.\d+)?\])(.*)$/);
-        if (lrcMatch) {
-          const prefix = lrcMatch[1];
-          const body = lrcMatch[2].trim();
-          if (/<\d+:\d+(?:\.\d+)?>/.test(body)) {
-            // Enhanced LRC with <mm:ss.xx> tags
-            const convertedBody = body.replace(/(<\d+:\d+(?:\.\d+)?>)([^<]*)/g, (_, tag, seg) => {
-              const segTrim = seg.trim();
-              if (!segTrim) return tag;
-              return tag + convertJapaneseSegmentToPairs(segTrim, tokenizer) + ' ';
+        function ensureTokenizer() {
+          if (tokenizer) return Promise.resolve(tokenizer);
+          if (building) return building;
+          building = new Promise((resolve, reject) => {
+            kuromoji.builder({
+              dicPath: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/'
+            }).build((err, value) => {
+              if (err) {
+                building = null;
+                reject(err);
+              } else {
+                tokenizer = value;
+                resolve(value);
+              }
             });
-            return prefix + convertedBody.trim();
-          }
-          return prefix + convertJapaneseSegmentToPairs(body, tokenizer);
+          });
+          return building;
         }
-        return convertJapaneseSegmentToPairs(line, tokenizer);
-      }).join('\n');
+
+        function convertSegment(segment) {
+          const clean = segment.trim();
+          if (!clean) return '';
+          if (clean.includes('|')) return clean;
+
+          const out = [];
+          for (const tok of tokenizer.tokenize(clean)) {
+            const surf = tok.surface_form;
+            if (!surf || !surf.trim()) continue;
+            if (/^[、。！？「」『』（）…・,.!?\\s]+$/.test(surf)) {
+              out.push(surf + '|');
+              continue;
+            }
+            const kanaSource = (tok.pos === '助詞' && tok.pronunciation)
+              ? tok.pronunciation
+              : (tok.reading || tok.pronunciation || surf);
+            const romaji = wanakana.isJapanese(kanaSource)
+              ? wanakana.toRomaji(kanaSource).trim().replace(/\\s+/g, '_')
+              : surf;
+            out.push(surf + '|' + romaji);
+          }
+          return out.join(' ');
+        }
+
+        function convertText(fullText) {
+          return fullText.split(/\\r?\\n/).map(rawLine => {
+            const line = rawLine.trim();
+            if (!line) return '';
+            if (/^\\[(ti|ar|al):.+\\]$/i.test(line)) return line;
+            const lrcMatch = line.match(/^(\[\d+:\\d+(?:\\.\\d+)?\])(.*)$/);
+            if (lrcMatch) {
+              const prefix = lrcMatch[1];
+              const body = lrcMatch[2].trim();
+              if (/<\\d+:\\d+(?:\\.\\d+)?>/.test(body)) {
+                const convertedBody = body.replace(/(<\\d+:\\d+(?:\\.\\d+)?>)([^<]*)/g, (_, tag, seg) => {
+                  const segTrim = seg.trim();
+                  return segTrim ? tag + convertSegment(segTrim) + ' ' : tag;
+                });
+                return prefix + convertedBody.trim();
+              }
+              return prefix + convertSegment(body);
+            }
+            return convertSegment(line);
+          }).join('\\n');
+        }
+
+        self.onmessage = async (event) => {
+          const { id, text } = event.data;
+          try {
+            await ensureTokenizer();
+            self.postMessage({ id, ok: true, result: convertText(text), ready: true });
+          } catch (error) {
+            self.postMessage({ id, ok: false, error: error && error.message ? error.message : 'Dictionary load failed' });
+          }
+        };
+      `;
+
+      romajiWorkerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
+      romajiWorker = new Worker(romajiWorkerUrl);
+      romajiWorker.onmessage = (event) => {
+        const pending = romajiPending.get(event.data.id);
+        if (!pending) return;
+        romajiPending.delete(event.data.id);
+        if (event.data.ready && !romajiDictionaryLoaded) {
+          romajiDictionaryLoaded = true;
+          showToast('Wörterbuch bereit!');
+        }
+        if (event.data.ok) pending.resolve(event.data.result);
+        else pending.reject(new Error(event.data.error));
+      };
+      romajiWorker.onerror = (event) => {
+        for (const pending of romajiPending.values()) {
+          pending.reject(new Error(event.message || 'Romaji worker failed'));
+        }
+        romajiPending.clear();
+      };
+    }
+
+    function convertTextToPairs(fullText) {
+      if (!romajiWorker) {
+        showToast('Lade japanisches Wörterbuch (~17 MB, einmalig)...');
+      }
+      createRomajiWorker();
+      const id = ++romajiRequestId;
+      return new Promise((resolve, reject) => {
+        romajiPending.set(id, { resolve, reject });
+        romajiWorker.postMessage({ id, text: fullText });
+      });
     }
 
     document.getElementById('autoRomajiLrcBtn').addEventListener('click', async () => {
@@ -1237,8 +1278,7 @@
       btn.disabled = true;
       btn.textContent = 'Konvertiere...';
       try {
-        const tokenizer = await ensureTokenizer();
-        lrcTextarea.value = convertLyricsTextToPairs(lrcTextarea.value, tokenizer);
+        lrcTextarea.value = await convertTextToPairs(lrcTextarea.value);
         state.lines = parseEnhancedLrc(lrcTextarea.value);
         try { localStorage.setItem('kashisync_lrc', lrcTextarea.value); } catch (_) {}
         renderLyricsDom();
@@ -1257,8 +1297,7 @@
       btn.disabled = true;
       btn.textContent = 'Lädt...';
       try {
-        const tokenizer = await ensureTokenizer();
-        rawSyncInput.value = convertLyricsTextToPairs(rawSyncInput.value, tokenizer);
+        rawSyncInput.value = await convertTextToPairs(rawSyncInput.value);
         initTapSync();
         showToast('Sync-Zeilen in Kanji|Romaji umgewandelt!');
       } catch (err) {
@@ -1282,8 +1321,7 @@
         let content = rec.syncedLyrics;
         if (autoConvert) {
           try {
-            const tokenizer = await ensureTokenizer();
-            content = convertLyricsTextToPairs(content, tokenizer);
+            content = await convertTextToPairs(content);
           } catch (err) {
         if (err && err.message && err.message.includes('401')) {
           spotifyDeviceLabel.textContent = 'Sitzung abgelaufen';
@@ -1300,8 +1338,7 @@
         let plain = rec.plainLyrics;
         if (autoConvert) {
           try {
-            const tokenizer = await ensureTokenizer();
-            plain = convertLyricsTextToPairs(plain, tokenizer);
+            plain = await convertTextToPairs(plain);
           } catch (_) {}
         }
         rawSyncInput.value = plain;
