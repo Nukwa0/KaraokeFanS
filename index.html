@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KashiSync — Japanisches Fansub-Karaoke</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"></script>
@@ -164,9 +164,9 @@
       </div>
 
       <!-- View Tabs -->
-      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shrink-0">
-        <button id="tabStageBtn" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-sky-500/20 text-sky-300 transition">Bühne</button>
-        <button id="tabEditorBtn" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition">LRC &amp; Sync</button>
+      <nav role="tablist" aria-label="Ansichten" class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shrink-0">
+        <button id="tabStageBtn" role="tab" aria-selected="true" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-sky-500/20 text-sky-300 transition">Bühne</button>
+        <button id="tabEditorBtn" role="tab" aria-selected="false" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition">LRC &amp; Sync</button>
       </nav>
     </div>
   </header>
@@ -196,9 +196,9 @@
 
         <!-- Theme dots -->
         <div class="flex items-center gap-1.5 pl-2 border-l border-slate-800">
-          <button data-theme-pick="cyan" title="Cyber Cyan" class="theme-dot w-5 h-5 rounded-full bg-sky-400 ring-2 ring-white/80"></button>
-          <button data-theme-pick="sakura" title="Sakura Pink" class="theme-dot w-5 h-5 rounded-full bg-pink-400 opacity-60 hover:opacity-100"></button>
-          <button data-theme-pick="gold" title="Anime Gold" class="theme-dot w-5 h-5 rounded-full bg-amber-400 opacity-60 hover:opacity-100"></button>
+          <button data-theme-pick="cyan" title="Cyber Cyan" aria-label="Farbthema Cyber Cyan" class="theme-dot w-5 h-5 rounded-full bg-sky-400 ring-2 ring-white/80"></button>
+          <button data-theme-pick="sakura" title="Sakura Pink" aria-label="Farbthema Sakura Pink" class="theme-dot w-5 h-5 rounded-full bg-pink-400 opacity-60 hover:opacity-100"></button>
+          <button data-theme-pick="gold" title="Anime Gold" aria-label="Farbthema Anime Gold" class="theme-dot w-5 h-5 rounded-full bg-amber-400 opacity-60 hover:opacity-100"></button>
         </div>
       </div>
     </div>
@@ -227,7 +227,7 @@
       <!-- Progress Bar -->
       <div class="flex items-center gap-3">
         <span id="currentTimeLabel" class="text-xs font-mono text-slate-400 w-11 text-right">00:00</span>
-        <input id="seekSlider" type="range" min="0" max="100" value="0" step="0.05" class="flex-1" />
+        <input id="seekSlider" aria-label="Wiedergabeposition" type="range" min="0" max="100" value="0" step="0.05" class="flex-1" />
         <span id="durationLabel" class="text-xs font-mono text-slate-400 w-11">00:36</span>
       </div>
 
@@ -249,16 +249,16 @@
 
         <!-- Main Transport -->
         <div class="flex items-center gap-2 sm:gap-3">
-          <button id="rewindBtn" title="-5 Sekunden" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition">
+          <button id="rewindBtn" title="-5 Sekunden" aria-label="5 Sekunden zurück" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/></svg>
           </button>
 
-          <button id="playPauseBtn" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 hover:brightness-110 flex items-center justify-center text-slate-950 shadow-lg shadow-sky-500/25 transition active:scale-95">
+          <button id="playPauseBtn" aria-label="Wiedergabe starten oder pausieren" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 hover:brightness-110 flex items-center justify-center text-slate-950 shadow-lg shadow-sky-500/25 transition active:scale-95">
             <svg id="playIcon" class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
             <svg id="pauseIcon" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
           </button>
 
-          <button id="forwardBtn" title="+5 Sekunden" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition">
+          <button id="forwardBtn" title="+5 Sekunden" aria-label="5 Sekunden vorspulen" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"/></svg>
           </button>
         </div>
@@ -305,7 +305,8 @@
           </label>
         </div>
 
-        <textarea id="lrcTextarea" rows="12" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500 leading-relaxed"></textarea>
+        <textarea id="lrcTextarea" aria-label="Enhanced LRC Texteditor" rows="12" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500 leading-relaxed"></textarea>
+        <div id="lrcDiagnostics" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200"></div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
@@ -350,14 +351,14 @@
   </section>
 
   <!-- Spotify Companion Modal -->
-  <div id="spotifyModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="spotifyModal" role="dialog" aria-modal="true" aria-labelledby="spotifyModalTitle" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 flex flex-col gap-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
-          <h2 class="text-base font-bold text-slate-100">Spotify Companion-Modus</h2>
+          <h2 id="spotifyModalTitle" class="text-base font-bold text-slate-100">Spotify Companion-Modus</h2>
         </div>
-        <button id="closeSpotifyModalBtn" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm flex items-center justify-center">✕</button>
+        <button id="closeSpotifyModalBtn" aria-label="Spotify-Dialog schließen" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm flex items-center justify-center">✕</button>
       </div>
 
       <p class="text-xs text-slate-400 leading-relaxed">
@@ -459,23 +460,34 @@
       return String(mins).padStart(2, '0') + ':' + rem;
     }
 
-    function parseEnhancedLrc(text) {
+    function parseEnhancedLrcWithDiagnostics(text) {
       const rawLines = text.split(/\r?\n/);
       const parsed = [];
+      const warnings = [];
 
-      for (const raw of rawLines) {
-        const line = raw.trim();
+      for (let idx = 0; idx < rawLines.length; idx++) {
+        const lineNum = idx + 1;
+        const line = rawLines[idx].trim();
         if (!line) continue;
 
         // Metadata tags like [ti:...]
-        const metaMatch = line.match(/^\[(ti|ar|al):(.+)\]$/i);
+        const metaMatch = line.match(/^\[(ti|ar|al|by|offset|length):(.*)\]$/i);
         if (metaMatch) continue;
 
-        const lineMatch = line.match(/^\[(\d+:\d+(?:\.\d+)?)\](.*)$/);
-        if (!lineMatch) continue;
+        const lineMatch = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+        if (!lineMatch) {
+          warnings.push(`Zeile ${lineNum}: Ungültiges oder fehlendes Zeitstempel-Format.`);
+          continue;
+        }
+        const mins = parseInt(lineMatch[1], 10);
+        const secs = parseFloat(lineMatch[2]);
+        if (Number.isNaN(mins) || Number.isNaN(secs) || secs >= 60) {
+          warnings.push(`Zeile ${lineNum}: Ungültiger Zeitstempel [${lineMatch[1]}:${lineMatch[2]}].`);
+          continue;
+        }
 
-        const lineStart = parseTimeTag(lineMatch[1]);
-        const body = lineMatch[2].trim();
+        const lineStart = mins * 60 + secs;
+        const body = lineMatch[3].trim();
         if (!body) continue;
 
         // Check for word-level <mm:ss.xx> tags
@@ -540,7 +552,21 @@
           parsed[i].tokens.forEach(tok => { tok.end = parsed[i + 1].start; });
         }
       }
-      return parsed;
+      return { lines: parsed, warnings };
+    }
+
+    function parseEnhancedLrc(text) {
+      const res = parseEnhancedLrcWithDiagnostics(text);
+      const diagEl = document.getElementById('lrcDiagnostics');
+      if (diagEl) {
+        if (res.warnings.length > 0) {
+          diagEl.textContent = res.warnings.slice(0, 3).join(' · ') + (res.warnings.length > 3 ? ` (+${res.warnings.length - 3} weitere)` : '');
+          diagEl.classList.remove('hidden');
+        } else {
+          diagEl.classList.add('hidden');
+        }
+      }
+      return res.lines;
     }
 
     // =========================================================================
@@ -681,7 +707,32 @@
       updateKaraokeProgress();
     }
 
-    function updateKaraokeProgress() {
+    function updateLineTokens(line, lineEl, t) {
+      const tokEls = lineEl.children;
+      for (let j = 0; j < line.tokens.length; j++) {
+        const tok = line.tokens[j];
+        const tokEl = tokEls[j];
+        if (!tokEl) continue;
+
+        const wantDone = t >= tok.end;
+        const wantActive = !wantDone && t >= tok.start;
+        if (wantDone) {
+          if (!tokEl.classList.contains('tok-done')) {
+            tokEl.classList.remove('tok-active');
+            tokEl.classList.add('tok-done');
+          }
+        } else if (wantActive) {
+          if (!tokEl.classList.contains('tok-active')) {
+            tokEl.classList.remove('tok-done');
+            tokEl.classList.add('tok-active');
+          }
+        } else if (tokEl.classList.contains('tok-active') || tokEl.classList.contains('tok-done')) {
+          tokEl.classList.remove('tok-active', 'tok-done');
+        }
+      }
+    }
+
+    function updateKaraokeProgress(forceAll = false) {
       const t = state.currentTime;
       currentTimeLabel.textContent = formatTime(t);
       seekSlider.max = state.duration || 1;
@@ -697,38 +748,33 @@
       }
 
       const lineEls = lyricsContainer.children;
-      for (let i = 0; i < state.lines.length; i++) {
-        const line = state.lines[i];
-        const lineEl = lineEls[i];
-        if (!lineEl) continue;
+      const lineChanged = newActiveIdx !== state.activeLineIndex;
 
-        lineEl.classList.remove('line-active', 'line-past', 'line-future');
-        if (i === newActiveIdx) {
-          lineEl.classList.add('line-active');
-        } else if (i < newActiveIdx) {
-          lineEl.classList.add('line-past');
-        } else {
-          lineEl.classList.add('line-future');
-        }
-
-        const tokEls = lineEl.children;
-        for (let j = 0; j < line.tokens.length; j++) {
-          const tok = line.tokens[j];
-          const tokEl = tokEls[j];
-          if (!tokEl) continue;
-
-          tokEl.classList.remove('tok-active', 'tok-done');
-          if (t >= tok.end) {
-            tokEl.classList.add('tok-done');
-          } else if (t >= tok.start && t < tok.end) {
-            tokEl.classList.add('tok-active');
+      if (forceAll || lineChanged) {
+        for (let i = 0; i < state.lines.length; i++) {
+          const lineEl = lineEls[i];
+          if (!lineEl) continue;
+          lineEl.classList.remove('line-active', 'line-past', 'line-future');
+          if (i === newActiveIdx) {
+            lineEl.classList.add('line-active');
+          } else if (i < newActiveIdx) {
+            lineEl.classList.add('line-past');
+          } else {
+            lineEl.classList.add('line-future');
+          }
+          if (forceAll || i === state.activeLineIndex || i === newActiveIdx) {
+            updateLineTokens(state.lines[i], lineEl, t);
           }
         }
+      } else if (newActiveIdx >= 0 && lineEls[newActiveIdx]) {
+        updateLineTokens(state.lines[newActiveIdx], lineEls[newActiveIdx], t);
       }
 
-      if (newActiveIdx !== state.activeLineIndex && newActiveIdx >= 0 && lineEls[newActiveIdx]) {
+      if (lineChanged) {
         state.activeLineIndex = newActiveIdx;
-        lineEls[newActiveIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (newActiveIdx >= 0 && lineEls[newActiveIdx]) {
+          lineEls[newActiveIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
     }
 
@@ -815,7 +861,12 @@
           nextBeatIndex = Math.floor(state.currentTime / BEAT_SEC);
         } else {
           customAudio.playbackRate = state.playbackRate;
-          customAudio.play().catch(() => showToast('Audio konnte nicht gestartet werden.'));
+          customAudio.play().catch(() => {
+            state.isPlaying = false;
+            cancelAnimationFrame(demoTimer);
+            updateTransportUI();
+            showToast('Audio konnte nicht gestartet werden.');
+          });
         }
         demoTimer = requestAnimationFrame(tickLoop);
       }
@@ -829,9 +880,11 @@
       if (state.sourceType === 'file') {
         customAudio.currentTime = clamped;
       } else if (state.sourceType === 'spotify') {
-        spotifyApiRequest('PUT', '/me/player/seek?position_ms=' + Math.floor(clamped * 1000)).catch(() => {});
+        spotifyApiRequest('PUT', '/me/player/seek?position_ms=' + Math.floor(clamped * 1000)).catch((err) => {
+          showToast('Spotify-Seek fehlgeschlagen: ' + err.message);
+        });
       }
-      updateKaraokeProgress();
+      updateKaraokeProgress(true);
     }
 
     // =========================================================================
@@ -910,8 +963,10 @@
         editorView.classList.remove('flex');
         tabStageBtn.classList.add('bg-sky-500/20', 'text-sky-300');
         tabStageBtn.classList.remove('text-slate-400');
+        tabStageBtn.setAttribute('aria-selected', 'true');
         tabEditorBtn.classList.remove('bg-sky-500/20', 'text-sky-300');
         tabEditorBtn.classList.add('text-slate-400');
+        tabEditorBtn.setAttribute('aria-selected', 'false');
       } else {
         editorView.classList.remove('hidden');
         editorView.classList.add('flex');
@@ -919,22 +974,40 @@
         stageView.classList.remove('flex');
         tabEditorBtn.classList.add('bg-sky-500/20', 'text-sky-300');
         tabEditorBtn.classList.remove('text-slate-400');
+        tabEditorBtn.setAttribute('aria-selected', 'true');
         tabStageBtn.classList.remove('bg-sky-500/20', 'text-sky-300');
         tabStageBtn.classList.add('text-slate-400');
+        tabStageBtn.setAttribute('aria-selected', 'false');
       }
     }
 
     tabStageBtn.addEventListener('click', () => switchTab('stage'));
     tabEditorBtn.addEventListener('click', () => switchTab('editor'));
 
+    let currentAudioObjectUrl = null;
+    function revokeAudioObjectUrl() {
+      if (currentAudioObjectUrl) {
+        URL.revokeObjectURL(currentAudioObjectUrl);
+        currentAudioObjectUrl = null;
+      }
+    }
+
+    customAudio.onerror = () => {
+      state.isPlaying = false;
+      cancelAnimationFrame(demoTimer);
+      updateTransportUI();
+      showToast('Audiodatei konnte nicht geladen oder dekodiert werden.');
+    };
+
     document.getElementById('audioFileInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
       clearInterval(spotifyPollTimer);
       if (state.isPlaying) togglePlay();
+      revokeAudioObjectUrl();
 
-      const url = URL.createObjectURL(file);
-      customAudio.src = url;
+      currentAudioObjectUrl = URL.createObjectURL(file);
+      customAudio.src = currentAudioObjectUrl;
       customAudio.onloadedmetadata = () => {
         state.sourceType = 'file';
         state.duration = customAudio.duration || 180;
@@ -952,6 +1025,8 @@
     document.getElementById('useDemoBtn').addEventListener('click', () => {
       clearInterval(spotifyPollTimer);
       if (state.isPlaying) togglePlay();
+      revokeAudioObjectUrl();
+      customAudio.removeAttribute('src');
       state.sourceType = 'demo';
       state.duration = DEMO_DURATION;
       state.currentTime = 0;
@@ -1209,7 +1284,11 @@
           try {
             const tokenizer = await ensureTokenizer();
             content = convertLyricsTextToPairs(content, tokenizer);
-          } catch (_) {}
+          } catch (err) {
+        if (err && err.message && err.message.includes('401')) {
+          spotifyDeviceLabel.textContent = 'Sitzung abgelaufen';
+        }
+      }
         }
         lrcTextarea.value = content;
         state.lines = parseEnhancedLrc(content);
@@ -1245,21 +1324,37 @@
         const row = document.createElement('div');
         row.className = 'p-2.5 sm:px-3.5 flex items-center justify-between gap-2 hover:bg-slate-900/80 transition';
 
-        const badge = rec.syncedLyrics
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Synced LRC</span>'
-          : (rec.plainLyrics
-            ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30">Plain Text</span>'
-            : '<span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-400">Instrumental</span>');
-
         const info = document.createElement('div');
         info.className = 'min-w-0 flex-1';
-        info.innerHTML = `
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-slate-100 truncate">${rec.trackName || 'Unbekannt'}</span>
-            ${badge}
-          </div>
-          <div class="text-[11px] text-slate-400 truncate">${rec.artistName || ''} · ${formatTime(rec.duration || 0)}</div>
-        `;
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-2';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'text-xs font-semibold text-slate-100 truncate';
+        titleSpan.textContent = rec.trackName || 'Unbekannt';
+
+        const badgeSpan = document.createElement('span');
+        if (rec.syncedLyrics) {
+          badgeSpan.className = 'px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0';
+          badgeSpan.textContent = 'Synced LRC';
+        } else if (rec.plainLyrics) {
+          badgeSpan.className = 'px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0';
+          badgeSpan.textContent = 'Plain Text';
+        } else {
+          badgeSpan.className = 'px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-400 shrink-0';
+          badgeSpan.textContent = 'Instrumental';
+        }
+
+        topRow.appendChild(titleSpan);
+        topRow.appendChild(badgeSpan);
+
+        const subRow = document.createElement('div');
+        subRow.className = 'text-[11px] text-slate-400 truncate';
+        subRow.textContent = `${rec.artistName || ''} · ${formatTime(rec.duration || 0)}`;
+
+        info.appendChild(topRow);
+        info.appendChild(subRow);
 
         const btn = document.createElement('button');
         btn.className = 'px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-medium shrink-0 transition';
@@ -1560,13 +1655,24 @@
       showToast('Spotify getrennt.');
     }
 
-    document.getElementById('spotifyModalBtn').addEventListener('click', () => {
+    function openSpotifyModal() {
       spotifyRedirectPreview.value = getRedirectUri();
       spotifyModal.classList.remove('hidden');
-    });
-    document.getElementById('closeSpotifyModalBtn').addEventListener('click', () => spotifyModal.classList.add('hidden'));
+      spotifyClientIdInput.focus();
+    }
+    function closeSpotifyModal() {
+      spotifyModal.classList.add('hidden');
+      document.getElementById('spotifyModalBtn').focus();
+    }
+    document.getElementById('spotifyModalBtn').addEventListener('click', openSpotifyModal);
+    document.getElementById('closeSpotifyModalBtn').addEventListener('click', closeSpotifyModal);
     spotifyModal.addEventListener('click', (e) => {
-      if (e.target === spotifyModal) spotifyModal.classList.add('hidden');
+      if (e.target === spotifyModal) closeSpotifyModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !spotifyModal.classList.contains('hidden')) {
+        closeSpotifyModal();
+      }
     });
     document.getElementById('copyRedirectBtn').addEventListener('click', () => {
       const val = spotifyRedirectPreview.value;
