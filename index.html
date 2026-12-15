@@ -183,9 +183,9 @@
     <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-800/80 rounded-2xl p-2.5 sm:px-4">
       <div class="flex items-center gap-1.5 flex-wrap">
         <span class="text-[11px] uppercase tracking-wider text-slate-500 mr-1 hidden sm:inline">Anzeige:</span>
-        <button data-mode="both" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/30">Kanji + Romaji</button>
+        <button data-mode="both" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/30">Kanji + Lesung</button>
         <button data-mode="kanji" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent">Nur Kanji</button>
-        <button data-mode="romaji" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent">Nur Romaji</button>
+        <button data-mode="romaji" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent">Nur Lesung</button>
       </div>
 
       <div class="flex items-center gap-3">
@@ -298,8 +298,8 @@
       <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold text-slate-100">Enhanced LRC (Kanji | Romaji)</h2>
-            <p class="text-xs text-slate-400">Format: <code class="text-sky-300">&lt;mm:ss.xx&gt;Kanji|Romaji</code> pro Wort/Silbe</p>
+            <h2 class="text-sm font-semibold text-slate-100">Enhanced LRC (Kanji | Lesung)</h2>
+            <p class="text-xs text-slate-400">Format: <code class="text-sky-300">&lt;mm:ss.xx&gt;Kanji|Kana oder Romaji</code> pro Wort/Silbe</p>
           </div>
           <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">
             .lrc laden
@@ -405,18 +405,18 @@
 
   <script>
     // =========================================================================
-    // 1. DEMO SONG (Enhanced LRC with Kanji|Romaji syllable/word pairs)
+    // 1. DEMO SONG (Enhanced LRC with Kanji|kana-reading syllable/word pairs)
     // =========================================================================
     const DEMO_LRC = `[ti:夜空のメロディ (Yozora no Melody)]
 [ar:KashiSync Synth Demo]
-[00:01.00]<00:01.00>夜空|Yozora <00:02.00>を|o <00:02.50>見上|mia<00:03.30>げて|gete<00:04.50>
-[00:05.00]<00:05.00>静か|Shizuka <00:06.00>な|na <00:06.50>風|kaze <00:07.30>の中|no naka<00:08.50>
-[00:09.00]<00:09.00>君|Kimi <00:09.80>の|no <00:10.30>声|koe <00:11.10>が|ga <00:11.60>響く|hibiku<00:12.60>
-[00:13.00]<00:13.00>遠く|Tooku <00:14.00>まで|made <00:14.80>届|todo<00:15.60>くよ|ku yo<00:16.60>
-[00:17.50]<00:17.50>星|Hoshi <00:18.30>の|no <00:18.80>海|umi <00:19.60>を|o <00:20.10>越えて|koete<00:21.20>
-[00:21.50]<00:21.50>夢|Yume <00:22.30>の|no <00:22.80>続き|tsuzuki <00:23.80>描|ega<00:24.50>こう|kou<00:25.40>
-[00:25.80]<00:25.80>明日|Ashita <00:26.80>へ|he <00:27.30>続く|tsuzuku <00:28.30>道|michi <00:29.00>を|o<00:29.60>
-[00:30.00]<00:30.00>今|Ima <00:30.80>一緒|issho <00:31.80>に|ni <00:32.30>歌|uta<00:33.20>おう|ou<00:34.80>`;
+[00:01.00]<00:01.00>夜空|よぞら <00:02.00>を|を <00:02.50>見上|みあ<00:03.30>げて|げて<00:04.50>
+[00:05.00]<00:05.00>静か|しずか <00:06.00>な|な <00:06.50>風|かぜ <00:07.30>の中|のなか<00:08.50>
+[00:09.00]<00:09.00>君|きみ <00:09.80>の|の <00:10.30>声|こえ <00:11.10>が|が <00:11.60>響く|ひびく<00:12.60>
+[00:13.00]<00:13.00>遠く|とおく <00:14.00>まで|まで <00:14.80>届|とど<00:15.60>くよ|くよ<00:16.60>
+[00:17.50]<00:17.50>星|ほし <00:18.30>の|の <00:18.80>海|うみ <00:19.60>を|を <00:20.10>越えて|こえて<00:21.20>
+[00:21.50]<00:21.50>夢|ゆめ <00:22.30>の|の <00:22.80>続き|つづき <00:23.80>描|えが<00:24.50>こう|こう<00:25.40>
+[00:25.80]<00:25.80>明日|あした <00:26.80>へ|へ <00:27.30>続く|つづく <00:28.30>道|みち <00:29.00>を|を<00:29.60>
+[00:30.00]<00:30.00>今|いま <00:30.80>一緒|いっしょ <00:31.80>に|に <00:32.30>歌|うた<00:33.20>おう|おう<00:34.80>`;
 
     const DEMO_DURATION = 36.0;
 
