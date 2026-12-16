@@ -1,9 +1,73 @@
 const KUROMOJI_SCRIPT = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js';
 const WANAKANA_SCRIPT = 'https://cdn.jsdelivr.net/npm/wanakana@4.0.2/umd/wanakana.min.js';
 const DICTIONARY_PATH = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/';
+const DICTIONARY_FILES = [
+  'base.dat.gz', 'check.dat.gz', 'tid.dat.gz', 'tid_pos.dat.gz', 'tid_map.dat.gz',
+  'cc.dat.gz', 'unk.dat.gz', 'unk_pos.dat.gz', 'unk_map.dat.gz', 'unk_char.dat.gz',
+  'unk_compat.dat.gz', 'unk_invoke.dat.gz'
+];
 
 let tokenizerPromise = null;
 let tokenizerState = 'idle';
+
+function reportDictionaryProgress(onProgress, requests) {
+  const states = DICTIONARY_FILES.map((filename) => requests.get(filename));
+  const loadedBytes = states.reduce((sum, state) => sum + (state ? state.loaded : 0), 0);
+  const totalKnown = states.every((state) => state && Number.isFinite(state.total));
+  const totalBytes = totalKnown
+    ? states.reduce((sum, state) => sum + state.total, 0)
+    : null;
+  onProgress('dictionary-bytes', { loadedBytes, totalBytes, totalKnown });
+}
+
+function buildTokenizerWithProgress(onProgress, resolve, reject) {
+  const requests = new Map();
+  const originalOpen = XMLHttpRequest.prototype.open;
+  const originalSend = XMLHttpRequest.prototype.send;
+
+  XMLHttpRequest.prototype.open = function (method, url, ...args) {
+    const filename = String(url).split(/[/?#]/).pop();
+    this.__kanaDictionaryFilename = DICTIONARY_FILES.includes(filename) ? filename : null;
+    return originalOpen.call(this, method, url, ...args);
+  };
+
+  XMLHttpRequest.prototype.send = function (...args) {
+    const filename = this.__kanaDictionaryFilename;
+    if (filename) {
+      const state = { loaded: 0, total: null };
+      requests.set(filename, state);
+      this.addEventListener('progress', (event) => {
+        state.loaded = event.loaded;
+        if (event.lengthComputable) state.total = event.total;
+        reportDictionaryProgress(onProgress, requests);
+      });
+      this.addEventListener('loadend', () => {
+        if (this.response && Number.isFinite(this.response.byteLength)) {
+          state.loaded = Math.max(state.loaded, this.response.byteLength);
+          if (!Number.isFinite(state.total)) state.total = this.response.byteLength;
+        }
+        reportDictionaryProgress(onProgress, requests);
+      });
+    }
+    return originalSend.apply(this, args);
+  };
+
+  try {
+    kuromoji.builder({ dicPath: DICTIONARY_PATH }).build((error, tokenizer) => {
+      if (error) {
+        reject(error);
+      } else {
+        onProgress('ready');
+        resolve(tokenizer);
+      }
+    });
+  } catch (error) {
+    reject(error);
+  } finally {
+    XMLHttpRequest.prototype.open = originalOpen;
+    XMLHttpRequest.prototype.send = originalSend;
+  }
+}
 
 function ensureTokenizer(onProgress) {
   if (tokenizerPromise) {
@@ -18,13 +82,10 @@ function ensureTokenizer(onProgress) {
       importScripts(KUROMOJI_SCRIPT, WANAKANA_SCRIPT);
       tokenizerState = 'loading-dictionary';
       onProgress(tokenizerState);
-      kuromoji.builder({ dicPath: DICTIONARY_PATH }).build((error, tokenizer) => {
-        if (error) reject(error);
-        else {
-          tokenizerState = 'ready';
-          resolve(tokenizer);
-        }
-      });
+      buildTokenizerWithProgress((phase, details) => {
+        if (phase === 'ready') tokenizerState = 'ready';
+        onProgress(phase, details);
+      }, resolve, reject);
     } catch (error) {
       reject(error);
     }
@@ -114,7 +175,7 @@ self.addEventListener('message', async (event) => {
   try {
     if (typeof text !== 'string') throw new Error('Kein Text zur Konvertierung übergeben.');
     if (format !== 'kana' && format !== 'romaji') throw new Error('Unbekanntes Lesungsformat.');
-    const tokenizer = await ensureTokenizer((progress) => self.postMessage({ id, progress }));
+    const tokenizer = await ensureTokenizer((progress, details) => self.postMessage({ id, progress, ...details }));
     self.postMessage({ id, progress: 'converting' });
     const result = convertLyricsTextToPairs(text, tokenizer, format);
     self.postMessage({ id, result });
