@@ -154,6 +154,11 @@
       animation: reading-progress-slide 1.8s ease-in-out infinite;
     }
 
+    #readingProgressBar.is-determinate {
+      animation: none;
+      transform: none;
+    }
+
     @keyframes reading-progress-slide {
       0% { transform: translateX(-140%); }
       50% { transform: translateX(110%); }
@@ -1186,15 +1191,52 @@
     const readingProgress = document.getElementById('readingProgress');
     const readingProgressText = document.getElementById('readingProgressText');
     const readingProgressTrack = document.getElementById('readingProgressTrack');
+    const readingProgressBar = document.getElementById('readingProgressBar');
 
-    function updateReadingProgress(phase) {
+    function formatMegabytes(bytes) {
+      return (bytes / 1_000_000).toFixed(1);
+    }
+
+    function updateReadingProgress(phase, details = {}) {
       const messages = {
         'loading-libraries': 'Lade Konvertierungsbibliotheken im Hintergrund...',
         'loading-dictionary': 'Lade das japanische Wörterbuch. Beim ersten Mal kann es etwas dauern...',
         ready: 'Wörterbuch bereit. Erstelle Lesungen...',
         converting: 'Erstelle Lesungen...'
       };
-      const message = messages[phase];
+      let message = messages[phase];
+      if (phase === 'dictionary-bytes') {
+        const downloaded = formatMegabytes(details.loadedBytes || 0);
+        if (details.totalKnown && details.totalBytes > 0) {
+          const total = formatMegabytes(details.totalBytes);
+          const percent = Math.min(100, (details.loadedBytes / details.totalBytes) * 100);
+          message = `Wörterbuch: ${downloaded} / ${total} MB geladen`;
+          readingProgressBar.classList.add('is-determinate');
+          readingProgressBar.style.width = `${percent}%`;
+          readingProgressTrack.setAttribute('aria-valuemin', '0');
+          readingProgressTrack.setAttribute('aria-valuemax', '100');
+          readingProgressTrack.setAttribute('aria-valuenow', String(Math.round(percent)));
+        } else {
+          message = `Wörterbuch: ${downloaded} MB geladen · Gesamtgröße wird ermittelt`;
+          readingProgressBar.classList.remove('is-determinate');
+          readingProgressBar.style.width = '';
+          readingProgressTrack.removeAttribute('aria-valuemin');
+          readingProgressTrack.removeAttribute('aria-valuemax');
+          readingProgressTrack.removeAttribute('aria-valuenow');
+        }
+      } else if (phase === 'ready') {
+        readingProgressBar.classList.add('is-determinate');
+        readingProgressBar.style.width = '100%';
+        readingProgressTrack.setAttribute('aria-valuemin', '0');
+        readingProgressTrack.setAttribute('aria-valuemax', '100');
+        readingProgressTrack.setAttribute('aria-valuenow', '100');
+      } else {
+        readingProgressBar.classList.remove('is-determinate');
+        readingProgressBar.style.width = '';
+        readingProgressTrack.removeAttribute('aria-valuemin');
+        readingProgressTrack.removeAttribute('aria-valuemax');
+        readingProgressTrack.removeAttribute('aria-valuenow');
+      }
       if (!message) return;
       readingProgressText.textContent = message;
       readingProgressTrack.setAttribute('aria-valuetext', message);
@@ -1213,11 +1255,11 @@
 
       readingWorker = new Worker(new URL('./kana-converter-worker.js', window.location.href));
       readingWorker.addEventListener('message', (event) => {
-        const { id, result, error, progress } = event.data;
+        const { id, result, error, progress, loadedBytes, totalBytes, totalKnown } = event.data;
         const request = readingRequests.get(id);
         if (!request) return;
         if (progress) {
-          updateReadingProgress(progress);
+          updateReadingProgress(progress, { loadedBytes, totalBytes, totalKnown });
           return;
         }
         readingRequests.delete(id);
